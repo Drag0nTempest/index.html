@@ -1,0 +1,2819 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>PnL Календарь</title>
+  <!-- Telegram Mini App SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121826;
+      --card: #131926;
+      --card-2: #1b2333;
+      --input: #0e1420;
+      --border: #253046;
+      --border-sub: #1c263b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --win: #22c55e;
+      --win-txt: #4ade80;
+      --win-bg: rgba(34, 197, 94, 0.19);
+      --loss: #ef4444;
+      --loss-txt: #f87171;
+      --loss-bg: rgba(239, 68, 68, 0.19);
+      --even: #f59e0b;
+      --even-txt: #fbbf24;
+      --even-bg: rgba(245, 158, 11, 0.16);
+      --accent: #38bdf8;
+      --accent-bg: rgba(56, 189, 248, 0.14);
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      --r-sm: 10px;
+      --r-md: 14px;
+      --r-lg: 18px;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --safe-b: env(safe-area-inset-bottom, 0px);
+    }
+
+    html[data-theme="light"] {
+      --bg: #f3f6fb;
+      --surface: #ffffff;
+      --card: #ffffff;
+      --card-2: #eef2f8;
+      --input: #f8fafc;
+      --border: #cbd5e1;
+      --border-sub: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --dim: #64748b;
+      --win: #16a34a;
+      --win-txt: #15803d;
+      --win-bg: rgba(22, 163, 74, 0.15);
+      --loss: #dc2626;
+      --loss-txt: #b91c1c;
+      --loss-bg: rgba(220, 38, 38, 0.15);
+      --even: #d97706;
+      --even-txt: #b45309;
+      --even-bg: rgba(217, 119, 6, 0.13);
+      --accent: #0284c7;
+      --accent-bg: rgba(2, 132, 199, 0.12);
+      --shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Free scrolling everywhere */
+    html, body {
+      height: auto;
+      min-height: 100%;
+      overflow-x: hidden;
+      overflow-y: auto;
+      touch-action: pan-x pan-y;
+      -webkit-overflow-scrolling: touch;
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    canvas {
+      display: block;
+      touch-action: pan-x pan-y;
+    }
+
+    .mono {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .win-txt { color: var(--win-txt); }
+    .loss-txt { color: var(--loss-txt); }
+    .even-txt { color: var(--even-txt); }
+    .muted-txt { color: var(--muted); }
+    .hidden { display: none !important; }
+
+    /* Dismissible diagnostic error banner (hidden by default) */
+    #errorBanner {
+      display: none;
+      position: sticky;
+      top: 0;
+      z-index: 10005;
+      background: #7f1d1d;
+      color: #fef2f2;
+      padding: 10px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      border-bottom: 1px solid #ef4444;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      word-break: break-word;
+    }
+    #errorBanner.visible {
+      display: flex;
+    }
+    .err-close {
+      flex-shrink: 0;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Top Header */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+    }
+
+    .header-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1 1 200px;
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #22c55e, #0ea5e9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 13px;
+      flex-shrink: 0;
+      box-shadow: 0 3px 10px rgba(34, 197, 94, 0.25);
+    }
+
+    .brand-info { min-width: 0; }
+    .brand-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+      line-height: 1.15;
+    }
+
+    .profile-badge {
+      display: inline-block;
+      margin-top: 3px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .profile-badge.cloud {
+      background: var(--accent-bg);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: var(--accent);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .btn-top {
+      min-height: 38px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      transition: transform 0.1s ease;
+    }
+    .btn-top.share {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      border-color: transparent;
+      color: #fff;
+    }
+    .btn-top:active { transform: scale(0.96); }
+
+    /* Main Layout */
+    .main {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 12px 12px calc(44px + var(--safe-b));
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    /* Deposit & Balance Card */
+    .deposit-card {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 12px;
+      align-items: center;
+    }
+    @media (max-width: 600px) {
+      .deposit-card { grid-template-columns: 1fr; }
+    }
+
+    .dep-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .dep-saved {
+      color: var(--win-txt);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    .dep-saved.show { opacity: 1; }
+
+    .dep-row { display: flex; gap: 8px; }
+
+    .dep-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 42px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 12px;
+      font-size: 16px;
+      font-weight: 800;
+      outline: none;
+    }
+    .dep-input:focus { border-color: var(--accent); }
+
+    .dep-cur {
+      min-height: 42px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 800;
+      outline: none;
+    }
+
+    .bal-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--input);
+      border: 1px solid var(--border-sub);
+    }
+
+    .bal-val {
+      font-size: clamp(17px, 5vw, 21px);
+      font-weight: 800;
+    }
+
+    .roi-pill {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .roi-pill.win { background: var(--win-bg); border-color: var(--win); color: var(--win-txt); }
+    .roi-pill.loss { background: var(--loss-bg); border-color: var(--loss); color: var(--loss-txt); }
+
+    /* 4 Stats Cards (2x2 on mobile) */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (min-width: 680px) {
+      .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+
+    .stat-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .stat-val {
+      font-size: clamp(14px, 4.2vw, 18px);
+      font-weight: 800;
+      line-height: 1.15;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .stat-sub {
+      font-size: 11px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .winbar {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--input);
+      overflow: hidden;
+      display: flex;
+    }
+    .winbar-w { background: var(--win); height: 100%; }
+    .winbar-e { background: var(--even); height: 100%; }
+    .winbar-l { background: var(--loss); height: 100%; }
+
+    /* Toggle Pills */
+    .pill-group {
+      display: inline-flex;
+      align-items: center;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .pill {
+      min-height: 32px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .pill.active {
+      background: var(--card-2);
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+    }
+
+    /* Chart Panel */
+    .chart-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .chart-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .chart-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 5px;
+    }
+
+    .chart-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .chart-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 230px;
+      border-radius: var(--r-md);
+      background: var(--input);
+      border: 1px solid var(--border-sub);
+    }
+
+    #equityCanvas {
+      width: 100%;
+      height: 100%;
+    }
+
+    .chart-tip {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      z-index: 6;
+      background: rgba(15, 23, 42, 0.95);
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 11px;
+      line-height: 1.45;
+      pointer-events: none;
+      display: none;
+      max-width: calc(100% - 16px);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Calendar Header & Legend */
+    .cal-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .nav-box {
+      display: inline-flex;
+      align-items: center;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .nav-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text);
+    }
+    .nav-btn:active { background: var(--card-2); }
+
+    .nav-title {
+      font-size: 13px;
+      font-weight: 800;
+      padding: 0 6px;
+      min-width: 118px;
+      text-align: center;
+    }
+
+    .cal-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .btn-today {
+      min-height: 38px;
+      padding: 7px 11px;
+      border-radius: 10px;
+      background: var(--accent-bg);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .cal-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 8px 11px;
+      margin-bottom: 10px;
+      border-radius: 10px;
+      background: var(--input);
+      border: 1px solid var(--border-sub);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    [data-date] {
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Month View: 7-column Mon-Sun Grid filling 100% width */
+    .m-head {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+      width: 100%;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--dim);
+      margin-bottom: 6px;
+    }
+
+    .m-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+      width: 100%;
+    }
+
+    @media (min-width: 480px) {
+      .m-head, .m-grid { gap: 6px; }
+    }
+
+    .d-tile {
+      min-width: 0;
+      overflow: hidden;
+      min-height: 58px;
+      border-radius: 10px;
+      background: var(--input);
+      border: 1px solid var(--border-sub);
+      padding: 4px 2px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--muted);
+      transition: transform 0.1s ease, border-color 0.15s ease;
+    }
+    .d-tile:active { transform: scale(0.96); }
+    .d-tile.empty {
+      background: transparent;
+      border-color: transparent;
+      pointer-events: none;
+      cursor: default;
+    }
+    .d-tile.today {
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+    .d-tile.d-win {
+      background: var(--win-bg);
+      border: 1.5px solid var(--win);
+      color: var(--win-txt);
+    }
+    .d-tile.d-loss {
+      background: var(--loss-bg);
+      border: 1.5px solid var(--loss);
+      color: var(--loss-txt);
+    }
+    .d-tile.d-even {
+      background: var(--even-bg);
+      border: 1.5px solid var(--even);
+      color: var(--even-txt);
+    }
+
+    .d-top {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 3px;
+      font-size: 11px;
+      line-height: 1;
+      font-weight: 700;
+      pointer-events: none;
+    }
+
+    .n-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      display: inline-block;
+      flex-shrink: 0;
+      pointer-events: none;
+    }
+
+    /* Dedicated cell PnL typography with dynamic size classes */
+    .d-val {
+      width: 100%;
+      min-width: 0;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.15;
+      font-size: 12px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      margin-top: auto;
+      padding: 0 1px;
+      pointer-events: none;
+    }
+    .d-val.sz-sm { font-size: 11px; }
+    .d-val.sz-xs { font-size: 9.5px; letter-spacing: -0.3px; }
+    .d-val.sz-xxs { font-size: 8.5px; letter-spacing: -0.5px; }
+
+    /* Compact Weekly Totals Row below Month Grid */
+    .weeks-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .wk-pill {
+      background: var(--input);
+      border: 1px solid var(--border-sub);
+      border-radius: 10px;
+      padding: 6px 6px;
+      text-align: center;
+      min-width: 0;
+    }
+    .wk-pill.win { background: var(--win-bg); border-color: rgba(34, 197, 94, 0.45); }
+    .wk-pill.loss { background: var(--loss-bg); border-color: rgba(239, 68, 68, 0.45); }
+    .wk-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .wk-val {
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .month-summary {
+      margin-top: 10px;
+      padding: 12px 14px;
+      border-radius: 13px;
+      background: var(--input);
+      border: 1.5px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .month-summary.win { background: var(--win-bg); border-color: var(--win); }
+    .month-summary.loss { background: var(--loss-bg); border-color: var(--loss); }
+
+    /* Year View */
+    .year-view-hint {
+      margin-bottom: 10px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--accent-bg);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+    .year-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 10px;
+    }
+
+    .mini-m {
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+    }
+    .mini-m.cur { border-color: var(--accent); }
+    .mini-m-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid var(--border-sub);
+    }
+    .mini-m-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+      padding: 2px 0;
+    }
+    .mini-m-arrow {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .mini-days {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .mini-d {
+      aspect-ratio: 1;
+      width: 100%;
+      min-width: 0;
+      padding: 0;
+      border-radius: 6px;
+      background: var(--card);
+      border: 1px solid var(--border-sub);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 1;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: default;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .mini-m {
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+    }
+    .mini-m.cur { border-color: var(--accent); }
+    .mini-m-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid var(--border-sub);
+    }
+    .mini-m-btn {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+      padding: 2px 0;
+    }
+    .mini-days {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .mini-d {
+      aspect-ratio: 1;
+      width: 100%;
+      min-width: 0;
+      padding: 0;
+      border-radius: 6px;
+      background: var(--card);
+      border: 1px solid var(--border-sub);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 1;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mini-d.today { box-shadow: 0 0 0 1.5px var(--accent); }
+    .mini-d.d-win { background: #22c55e; border-color: #22c55e; color: #fff; }
+    .mini-d.d-loss { background: #ef4444; border-color: #ef4444; color: #fff; }
+    .mini-d.d-even { background: #d97706; border-color: #d97706; color: #fff; }
+
+    /* Footer Backup Tools */
+    .footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      padding-top: 4px;
+    }
+    .btn-tool {
+      min-height: 40px;
+      padding: 9px 13px;
+      border-radius: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-tool.danger {
+      background: var(--loss-bg);
+      border-color: var(--loss);
+      color: var(--loss-txt);
+    }
+
+    /* Modals */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(2, 6, 23, 0.72);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0;
+    }
+    .backdrop.open { display: flex !important; }
+
+    .sheet {
+      position: relative;
+      z-index: 10000;
+      width: 100%;
+      max-width: 480px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      border-radius: 20px 20px 0 0;
+      padding: 12px 16px calc(22px + var(--safe-b));
+      box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5);
+    }
+
+    .handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 99px;
+      background: var(--border);
+      margin: 0 auto 12px;
+      pointer-events: none;
+    }
+
+    .sheet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .sheet-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .close-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--input);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 15px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .fg { margin-bottom: 14px; }
+    .fl {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 7px;
+    }
+
+    .st-segmented {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--input);
+      border: 1px solid var(--border);
+    }
+
+    .st-btn {
+      min-height: 40px;
+      padding: 8px 6px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+      color: var(--muted);
+      transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    }
+    .st-btn:active { transform: scale(0.97); }
+    .st-btn.win.active { background: #22c55e; color: #fff; }
+    .st-btn.even.active { background: #d97706; color: #fff; }
+    .st-btn.loss.active { background: #ef4444; color: #fff; }
+
+    .inp-wrap { position: relative; }
+    .f-input, .f-area {
+      width: 100%;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px 12px;
+      font-size: 16px;
+      font-weight: 700;
+      outline: none;
+    }
+    .f-input:focus, .f-area:focus { border-color: var(--accent); }
+    .f-input { min-height: 44px; padding-right: 54px; }
+    .f-area {
+      min-height: 76px;
+      font-size: 13px;
+      font-weight: 500;
+      resize: vertical;
+    }
+    .f-suf {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1.5fr;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .btn-pri {
+      min-height: 44px;
+      padding: 12px;
+      border-radius: 12px;
+      background: #22c55e;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .btn-sec {
+      min-height: 44px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .btn-del {
+      min-height: 44px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--loss-bg);
+      border: 1px solid var(--loss);
+      color: var(--loss-txt);
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .btn-del-solid {
+      min-height: 44px;
+      padding: 12px;
+      border-radius: 12px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .share-wrap {
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+      background: #0b101b;
+    }
+    #shareCanvas { width: 100%; height: auto; }
+
+    .chk-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      cursor: pointer;
+    }
+
+    /* Toast Notification Banner (no id="toast" collision!) */
+    .toast-banner {
+      position: fixed;
+      bottom: calc(20px + var(--safe-b));
+      left: 50%;
+      transform: translateX(-50%) translateY(14px);
+      z-index: 10006;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 999px;
+      padding: 9px 16px;
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+      max-width: calc(100vw - 24px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .toast-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <!-- Dismissible diagnostic error banner (hidden by default) -->
+  <div id="errorBanner" role="alert">
+    <span id="errorBannerText"></span>
+    <button id="closeErrorBtn" type="button" class="err-close" aria-label="Скрыть ошибку">✕</button>
+  </div>
+
+  <!-- Top Header -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">PnL</div>
+        <div class="brand-info">
+          <h1 class="brand-title">PnL Календарь</h1>
+          <div id="profileBadge" class="profile-badge">🌐 Загрузка...</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="themeBtn" type="button" class="btn-top">🌙 Тёмная</button>
+        <button id="shareBtn" type="button" class="btn-top share">📤 Поделиться</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- Initial Deposit & Current Balance Card -->
+    <section class="card deposit-card">
+      <div>
+        <div class="dep-label">
+          <span>НАЧАЛЬНЫЙ ДЕПОЗИТ</span>
+          <span id="depSaved" class="dep-saved">✓ Сохранено</span>
+        </div>
+        <div class="dep-row">
+          <input id="depositInput" class="dep-input mono" type="text" inputmode="decimal" placeholder="Напр. 1000" />
+          <select id="currencySelect" class="dep-cur mono" aria-label="Валюта">
+            <option value="$">$ USD</option>
+            <option value="€">€ EUR</option>
+            <option value="₽">₽ RUB</option>
+            <option value="USDT">USDT</option>
+          </select>
+        </div>
+      </div>
+      <div class="bal-box">
+        <div>
+          <div class="stat-label">Текущий баланс</div>
+          <div id="balanceVal" class="bal-val mono">$0</div>
+        </div>
+        <div id="roiPill" class="roi-pill mono">0.0%</div>
+      </div>
+    </section>
+
+    <!-- 4 Stat Cards (2x2 on mobile) -->
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-top"><span class="stat-label">Общий PnL</span></div>
+        <div id="stTotal" class="stat-val mono">$0</div>
+        <div id="stMonthSub" class="stat-sub mono">Месяц: $0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-top">
+          <span class="stat-label">Винрейт</span>
+          <span id="stWL" class="stat-sub mono">0+ / 0− / 0=</span>
+        </div>
+        <div id="stWinrate" class="stat-val mono">—</div>
+        <div class="winbar">
+          <div id="wbW" class="winbar-w" style="width:0%"></div>
+          <div id="wbE" class="winbar-e" style="width:0%"></div>
+          <div id="wbL" class="winbar-l" style="width:0%"></div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-top"><span class="stat-label">Макс. просадка</span></div>
+        <div id="stDD" class="stat-val mono loss-txt">—</div>
+        <div id="stDDPct" class="stat-sub mono">0.0% от пика</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-top">
+          <span class="stat-label">Текущая серия</span>
+          <span id="stBestDate" class="stat-sub mono">—</span>
+        </div>
+        <div id="stStreak" class="stat-val mono">0 дн.</div>
+        <div id="stBest" class="stat-sub mono">Лучший: —</div>
+      </div>
+    </section>
+
+    <!-- Growth Chart Card (ONLY "Месяц" & "Весь год") -->
+    <section class="card">
+      <div class="chart-head">
+        <div>
+          <h2 class="chart-title">📈 Динамика роста</h2>
+          <div class="chart-meta">
+            <span id="chartBadge" class="chart-badge mono">Итог: $0</span>
+          </div>
+        </div>
+        <div class="chart-controls">
+          <div id="chartRangeGroup" class="pill-group">
+            <button type="button" class="pill active" data-range="month">Месяц</button>
+            <button type="button" class="pill" data-range="year">Весь год</button>
+          </div>
+          <div id="chartTypeGroup" class="pill-group">
+            <button type="button" class="pill active" data-type="line">Кривая</button>
+            <button type="button" class="pill" data-type="bar">По дням</button>
+          </div>
+        </div>
+      </div>
+      <div id="chartWrap" class="chart-wrap">
+        <canvas id="equityCanvas"></canvas>
+        <div id="chartTip" class="chart-tip mono"></div>
+      </div>
+    </section>
+
+    <!-- Calendar Card (ONLY "Месяц" & "Весь год", opens on "Месяц") -->
+    <section class="card">
+      <div class="cal-head">
+        <div class="nav-box">
+          <button id="calPrevBtn" type="button" class="nav-btn" aria-label="Назад">◀</button>
+          <span id="calTitle" class="nav-title">—</span>
+          <button id="calNextBtn" type="button" class="nav-btn" aria-label="Вперёд">▶</button>
+        </div>
+        <div class="cal-right">
+          <button id="calTodayBtn" type="button" class="btn-today">Сегодня</button>
+          <div id="calViewGroup" class="pill-group">
+            <button type="button" class="pill active" data-view="month">Месяц</button>
+            <button type="button" class="pill" data-view="year">Весь год</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="cal-legend">
+        <span>🟢 Прибыль</span>
+        <span>🔴 Убыток</span>
+        <span>🟡 Ноль (0)</span>
+      </div>
+
+      <div id="calendarContainer"></div>
+    </section>
+
+    <!-- Footer Backup Tools -->
+    <section class="footer">
+      <button id="expJsonBtn" type="button" class="btn-tool">💾 Экспорт JSON</button>
+      <label class="btn-tool" style="cursor:pointer;">
+        📥 Импорт JSON
+        <input id="impJsonInput" type="file" accept=".json" class="hidden" />
+      </label>
+      <button id="expCsvBtn" type="button" class="btn-tool">📄 Экспорт CSV</button>
+      <button id="resetProfBtn" type="button" class="btn-tool danger">🗑️ Очистить мой профиль</button>
+    </section>
+  </main>
+
+  <!-- Day Editor Modal -->
+  <div id="dayModal" class="backdrop" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dayModalTitle">
+      <div class="handle"></div>
+      <div class="sheet-head">
+        <h3 id="dayModalTitle" class="sheet-title">Дата</h3>
+        <button id="closeDayBtn" type="button" class="close-btn" aria-label="Закрыть">✕</button>
+      </div>
+
+      <div class="fg">
+        <div class="fl">
+          <span>Результат дня</span>
+          <span id="statusHint">Прибыльный (+)</span>
+        </div>
+        <div id="signButtonsGroup" class="st-segmented">
+          <button type="button" class="st-btn win" data-sign="+">🟢 Плюс (+)</button>
+          <button type="button" class="st-btn even" data-sign="0">⚪ Ноль (0)</button>
+          <button type="button" class="st-btn loss" data-sign="-">🔴 Минус (−)</button>
+        </div>
+      </div>
+
+      <div class="fg">
+        <div class="fl">
+          <label for="dayAmountInput">Сумма PnL</label>
+          <span>Необязательно</span>
+        </div>
+        <div class="inp-wrap">
+          <input id="dayAmountInput" class="f-input mono" type="text" inputmode="decimal" placeholder="Напр. 45.50" />
+          <span id="dayCurSuf" class="f-suf mono">$</span>
+        </div>
+      </div>
+
+      <div class="fg">
+        <div class="fl"><label for="dayNoteInput">Заметка</label></div>
+        <textarea id="dayNoteInput" class="f-area" placeholder="Пара, стратегия, эмоции..."></textarea>
+      </div>
+
+      <div class="btn-row">
+        <button id="delDayBtn" type="button" class="btn-del">Удалить</button>
+        <button id="saveDayBtn" type="button" class="btn-pri">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share Card Modal -->
+  <div id="shareModal" class="backdrop" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="handle"></div>
+      <div class="sheet-head">
+        <h3 class="sheet-title">📤 Карточка результата</h3>
+        <button id="closeShareBtn" type="button" class="close-btn" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="share-wrap">
+        <canvas id="shareCanvas" width="900" height="520"></canvas>
+      </div>
+      <label class="chk-row">
+        <input id="hideAmtChk" type="checkbox" />
+        Скрыть точные суммы ($) — оставить только % и график
+      </label>
+      <div class="btn-row">
+        <button id="cancelShareBtn" type="button" class="btn-sec">Закрыть</button>
+        <button id="dlShareBtn" type="button" class="btn-pri">⬇️ Скачать PNG</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset Profile Confirm Modal -->
+  <div id="resetModal" class="backdrop" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="handle"></div>
+      <div class="sheet-head">
+        <h3 class="sheet-title">🗑️ Очистить мой профиль?</h3>
+        <button id="closeResetBtn" type="button" class="close-btn" aria-label="Закрыть">✕</button>
+      </div>
+      <p style="margin:0 0 14px;font-size:13px;color:var(--muted);">
+        Все дни, заметки и депозит профиля <strong id="resetProfName" style="color:var(--text);"></strong> будут удалены.
+      </p>
+      <div class="btn-row">
+        <button id="cancelResetBtn" type="button" class="btn-sec">Отмена</button>
+        <button id="confirmResetBtn" type="button" class="btn-del-solid">Да, очистить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Banner (unique ID, zero collision) -->
+  <div id="toastBanner" class="toast-banner" role="status" aria-live="polite"></div>
+
+  <script>
+    // Single global toast helper (never collides with DOM IDs)
+    var _toastTimer = null;
+    function showToast(msg) {
+      var banner = document.getElementById('toastBanner');
+      if (!banner) return;
+      banner.textContent = String(msg || '');
+      banner.classList.add('show');
+      clearTimeout(_toastTimer);
+      _toastTimer = setTimeout(function () {
+        banner.classList.remove('show');
+      }, 2200);
+    }
+
+    (function () {
+      'use strict';
+
+      // Global error diagnostic banner (dismissible, hidden by default)
+      function showError(msg) {
+        var banner = document.getElementById('errorBanner');
+        var txt = document.getElementById('errorBannerText');
+        if (banner && txt) {
+          txt.textContent = 'Ошибка: ' + msg;
+          banner.classList.add('visible');
+        }
+      }
+
+      window.onerror = function (message, source, lineno) {
+        showError(String(message) + (lineno ? ' (стр. ' + lineno + ')' : ''));
+        return false;
+      };
+
+      window.onunhandledrejection = function (ev) {
+        var reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : 'Promise rejected';
+        showError(reason);
+      };
+
+      function el(id) { return document.getElementById(id); }
+      function on(id, evt, fn) {
+        var node = document.getElementById(id);
+        if (node) node.addEventListener(evt, fn);
+      }
+
+      on('closeErrorBtn', 'click', function () {
+        var banner = el('errorBanner');
+        if (banner) banner.classList.remove('visible');
+      });
+
+      var BOT_HANDLE = '@PnL3_bot';
+
+      // Safe Telegram WebApp SDK access
+      var tg = null;
+      try {
+        tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+      } catch (_) {}
+
+      var tgUser = null;
+      try {
+        tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id)
+          ? tg.initDataUnsafe.user
+          : null;
+      } catch (_) {}
+
+      // Strict per-user isolation
+      var isTelegramUser = Boolean(tgUser && tgUser.id);
+      var userId = isTelegramUser ? String(tgUser.id) : 'browser_local';
+      var hasCloud = false;
+      try {
+        hasCloud = Boolean(isTelegramUser && tg && tg.CloudStorage && typeof tg.CloudStorage.getKeys === 'function');
+      } catch (_) {}
+
+      // Strictly namespaced storage keys
+      var LOCAL_KEY = 'pnl_u_' + userId + '_v8';
+      var LEGACY_V7_KEY = 'pnl_u_' + userId + '_v7';
+      var CLOUD_META_KEY = 'pnl_u_' + userId + '_meta';
+      var CLOUD_MONTH_PREF = 'pnl_u_' + userId + '_m_';
+
+      function safeTg(fn) {
+        try {
+          if (tg) fn(tg);
+        } catch (_) {}
+      }
+
+      function haptic(kind) {
+        safeTg(function (t) {
+          if (!t.HapticFeedback) return;
+          if (kind === 'sel') t.HapticFeedback.selectionChanged();
+          else if (kind === 'ok') t.HapticFeedback.notificationOccurred('success');
+          else t.HapticFeedback.impactOccurred('light');
+        });
+      }
+
+      var MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+      var M_SHORT = ['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
+      var M_GEN = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+
+      function pad2(n) { return (n < 10 ? '0' : '') + n; }
+      function dateKey(y, m, d) { return y + '-' + pad2(m + 1) + '-' + pad2(d); }
+      function dtKey(dt) { return dateKey(dt.getFullYear(), dt.getMonth(), dt.getDate()); }
+      function todayKey() { return dtKey(new Date()); }
+      function daysInMonth(y, m) { return new Date(y, m + 1, 0).getDate(); }
+      function monIndex(y, m, d) { return (new Date(y, m, d).getDay() + 6) % 7; }
+      function shortDate(k) {
+        var p = k.split('-');
+        return p[2] + '.' + p[1];
+      }
+      function readableDate(k) {
+        var p = k.split('-').map(Number);
+        return p[2] + ' ' + M_GEN[p[1] - 1] + ' ' + p[0];
+      }
+      function parseDecimal(raw) {
+        if (raw === null || raw === undefined) return NaN;
+        var cleaned = String(raw).trim().replace(/\s+/g, '').replace(/[$€₽USDTusdt]/g, '').replace(',', '.');
+        if (cleaned === '') return NaN;
+        return parseFloat(cleaned);
+      }
+
+      var now = new Date();
+      var state = {
+        meta: {
+          theme: 'dark',
+          initial_deposit: 0,
+          currency: '$'
+        },
+        days: {}, // { 'YYYY-MM-DD': { sign: '+'|'0'|'-', pnl: number|null, note: string } }
+        viewMode: 'month',     // 'month' | 'year' (opens on month)
+        chartRange: 'month',   // 'month' | 'year' (opens on month)
+        chartType: 'line',     // 'line' | 'bar'
+        year: now.getFullYear(),
+        month: now.getMonth(),
+        editingDate: null,
+        editingSign: '+'
+      };
+
+      var chartPoints = [];
+      var hoverIndex = -1;
+
+      function normalizeDay(obj) {
+        if (!obj || typeof obj !== 'object') return null;
+        var sign = obj.sign;
+        if (!sign) {
+          if (obj.status === 'win' || obj.status === 'profit') sign = '+';
+          else if (obj.status === 'loss') sign = '-';
+          else if (obj.status === 'even') sign = '0';
+        }
+        var rawPnl = obj.pnl !== undefined ? obj.pnl : obj.amount;
+        var pnl = (rawPnl !== null && rawPnl !== undefined && rawPnl !== '' && !isNaN(Number(rawPnl)))
+          ? Number(rawPnl)
+          : null;
+        if (sign !== '+' && sign !== '-' && sign !== '0') {
+          if (pnl !== null) sign = pnl > 0 ? '+' : (pnl < 0 ? '-' : '0');
+          else return null;
+        }
+        if (sign === '0') pnl = 0;
+        return {
+          sign: sign,
+          pnl: pnl,
+          note: typeof obj.note === 'string' ? obj.note : ''
+        };
+      }
+
+      function fmtMoney(v, withPlus) {
+        if (v === null || v === undefined || isNaN(v)) return '—';
+        var a = Math.abs(v);
+        var num = new Intl.NumberFormat('ru-RU', {
+          minimumFractionDigits: a % 1 === 0 ? 0 : 2,
+          maximumFractionDigits: 2
+        }).format(a);
+        var prefix = v > 0 ? (withPlus ? '+' : '') : (v < 0 ? '−' : '');
+        var cur = state.meta.currency || '$';
+        return (cur === '$' || cur === '€') ? (prefix + cur + num) : (prefix + num + ' ' + cur);
+      }
+
+      function fmtCompact(v) {
+        if (v === null || v === undefined || isNaN(v)) return '';
+        var a = Math.abs(v);
+        var prefix = v > 0 ? '+' : (v < 0 ? '−' : '');
+        var numStr;
+        if (a >= 1e6) numStr = (a / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+        else if (a >= 1e4) numStr = (a / 1e3).toFixed(1).replace(/\.0$/, '') + 'k';
+        else numStr = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(a);
+        var cur = state.meta.currency || '$';
+        return (cur === '$' || cur === '€') ? (prefix + cur + numStr) : (prefix + numStr);
+      }
+
+      // Dedicated compact formatter for calendar day cells (no currency symbol or spaces)
+      function fmtCellPnl(pnl, sign) {
+        if (pnl !== null && pnl !== undefined && !isNaN(pnl)) {
+          var v = Number(pnl);
+          if (v === 0) return '0';
+          var prefix = v > 0 ? '+' : '−';
+          var a = Math.abs(v);
+          var numStr;
+          if (a >= 1000000) {
+            numStr = (a / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+          } else if (a >= 10000) {
+            numStr = (a / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+          } else if (a >= 1000) {
+            numStr = String(Math.round(a));
+          } else {
+            numStr = String(Number(a.toFixed(2)));
+          }
+          return prefix + numStr;
+        }
+        if (sign === '+') return '+';
+        if (sign === '-') return '−';
+        return '0';
+      }
+
+      function cellSizeClass(str) {
+        var len = str ? str.length : 0;
+        if (len <= 3) return '';
+        if (len === 4) return 'sz-sm';
+        if (len === 5) return 'sz-xs';
+        return 'sz-xxs';
+      }
+
+      // =========================
+      // Storage (Strictly Per-User)
+      // =========================
+      function loadLocal() {
+        try {
+          var raw = localStorage.getItem(LOCAL_KEY);
+          var migrated = false;
+          if (!raw) {
+            raw = localStorage.getItem(LEGACY_V7_KEY);
+            if (raw) migrated = true;
+          }
+          if (!raw) return;
+          var parsed = JSON.parse(raw);
+          if (!parsed || parsed.userId !== userId) return;
+
+          if (parsed.meta && typeof parsed.meta === 'object') {
+            if (parsed.meta.theme === 'dark' || parsed.meta.theme === 'light') {
+              state.meta.theme = parsed.meta.theme;
+            }
+            if (parsed.meta.currency) state.meta.currency = parsed.meta.currency;
+            var depVal = parsed.meta.initial_deposit !== undefined
+              ? parsed.meta.initial_deposit
+              : parsed.meta.initialDeposit;
+            if (!isNaN(Number(depVal))) {
+              state.meta.initial_deposit = Math.max(0, Number(depVal));
+            }
+          }
+          if (parsed.days && typeof parsed.days === 'object') {
+            Object.keys(parsed.days).forEach(function (k) {
+              var n = normalizeDay(parsed.days[k]);
+              if (n) state.days[k] = n;
+            });
+          }
+          if (migrated) saveLocal();
+        } catch (_) {}
+      }
+
+      function saveLocal() {
+        try {
+          localStorage.setItem(LOCAL_KEY, JSON.stringify({
+            userId: userId,
+            meta: state.meta,
+            days: state.days
+          }));
+        } catch (_) {}
+      }
+
+      function saveMeta() {
+        saveLocal();
+        if (!hasCloud) return;
+        safeTg(function (t) {
+          t.CloudStorage.setItem(CLOUD_META_KEY, JSON.stringify(state.meta), function () {});
+        });
+      }
+
+      function saveMonthChunk(y, mIdx) {
+        saveLocal();
+        if (!hasCloud) return;
+        var chunkKey = CLOUD_MONTH_PREF + y + '_' + pad2(mIdx + 1);
+        var pref = y + '-' + pad2(mIdx + 1) + '-';
+        var chunk = {};
+        var count = 0;
+        Object.keys(state.days).forEach(function (k) {
+          if (k.indexOf(pref) === 0 && state.days[k]) {
+            chunk[k.slice(8, 10)] = state.days[k];
+            count++;
+          }
+        });
+        safeTg(function (t) {
+          if (count === 0) t.CloudStorage.removeItem(chunkKey, function () {});
+          else t.CloudStorage.setItem(chunkKey, JSON.stringify(chunk), function () {});
+        });
+      }
+
+      // Non-blocking background CloudStorage sync with 3s timeout
+      function syncCloudBackground() {
+        if (!hasCloud) return;
+        var finished = false;
+        var timer = setTimeout(function () { finished = true; }, 3000);
+        try {
+          tg.CloudStorage.getKeys(function (err, keys) {
+            if (finished || err || !Array.isArray(keys)) return;
+            var myKeys = keys.filter(function (k) {
+              return k === CLOUD_META_KEY || k.indexOf(CLOUD_MONTH_PREF) === 0;
+            });
+            if (!myKeys.length) {
+              clearTimeout(timer);
+              finished = true;
+              return;
+            }
+            tg.CloudStorage.getItems(myKeys, function (err2, map) {
+              clearTimeout(timer);
+              if (finished || err2 || !map) return;
+              finished = true;
+              var updated = false;
+              if (map[CLOUD_META_KEY]) {
+                try {
+                  var cm = JSON.parse(map[CLOUD_META_KEY]);
+                  if (cm.theme === 'dark' || cm.theme === 'light') state.meta.theme = cm.theme;
+                  if (cm.currency) state.meta.currency = cm.currency;
+                  var depVal = cm.initial_deposit !== undefined ? cm.initial_deposit : cm.initialDeposit;
+                  if (!isNaN(Number(depVal))) state.meta.initial_deposit = Math.max(0, Number(depVal));
+                  updated = true;
+                } catch (_) {}
+              }
+              Object.keys(map).forEach(function (k) {
+                if (k.indexOf(CLOUD_MONTH_PREF) !== 0 || !map[k]) return;
+                var ym = k.slice(CLOUD_MONTH_PREF.length).split('_');
+                if (ym.length !== 2) return;
+                try {
+                  var mo = JSON.parse(map[k]);
+                  Object.keys(mo).forEach(function (dd) {
+                    var n = normalizeDay(mo[dd]);
+                    if (n) {
+                      state.days[ym[0] + '-' + ym[1] + '-' + dd] = n;
+                      updated = true;
+                    }
+                  });
+                } catch (_) {}
+              });
+              if (updated) {
+                saveLocal();
+                applyTheme();
+                syncInputs();
+                renderAll();
+              }
+            });
+          });
+        } catch (_) {
+          clearTimeout(timer);
+        }
+      }
+
+      // =========================
+      // UI Helpers
+      // =========================
+      function applyTheme() {
+        document.documentElement.setAttribute('data-theme', state.meta.theme);
+        var tb = el('themeBtn');
+        if (tb) tb.textContent = state.meta.theme === 'dark' ? '🌙 Тёмная' : '☀️ Светлая';
+        safeTg(function (t) {
+          t.setBackgroundColor(state.meta.theme === 'dark' ? '#0b0f17' : '#f3f6fb');
+          t.setHeaderColor(state.meta.theme === 'dark' ? '#121826' : '#ffffff');
+        });
+      }
+
+      function renderBadge() {
+        var badge = el('profileBadge');
+        var rName = el('resetProfName');
+        if (isTelegramUser) {
+          var name = tgUser.first_name || 'Трейдер';
+          var label = '👤 ' + name + ' (ID: ' + userId + ') • ' + (hasCloud ? '☁️ Личное облако' : '💾 Локально');
+          if (badge) {
+            badge.textContent = label;
+            badge.classList.toggle('cloud', hasCloud);
+          }
+          if (rName) rName.textContent = name + ' (ID: ' + userId + ')';
+        } else {
+          if (badge) badge.textContent = '🌐 Браузер (локально)';
+          if (rName) rName.textContent = 'Браузер (локально)';
+        }
+      }
+
+      function syncInputs() {
+        var dep = el('depositInput');
+        var cur = el('currencySelect');
+        if (dep) dep.value = state.meta.initial_deposit > 0 ? state.meta.initial_deposit : '';
+        if (cur) cur.value = state.meta.currency || '$';
+      }
+
+      function syncPills() {
+        var cr = el('chartRangeGroup');
+        if (cr) cr.querySelectorAll('.pill').forEach(function (b) {
+          b.classList.toggle('active', b.dataset.range === state.chartRange);
+        });
+        var ct = el('chartTypeGroup');
+        if (ct) ct.querySelectorAll('.pill').forEach(function (b) {
+          b.classList.toggle('active', b.dataset.type === state.chartType);
+        });
+        var cv = el('calViewGroup');
+        if (cv) cv.querySelectorAll('.pill').forEach(function (b) {
+          b.classList.toggle('active', b.dataset.view === state.viewMode);
+        });
+      }
+
+      // =========================
+      // Stats Calculation
+      // =========================
+      function computeStats() {
+        var keys = Object.keys(state.days).sort();
+        var mPref = state.year + '-' + pad2(state.month + 1) + '-';
+        var dep = Number(state.meta.initial_deposit) || 0;
+        var total = 0, monthPnl = 0;
+        var wins = 0, zeros = 0, losses = 0, withAmount = 0;
+        var eq = dep, peak = dep, maxDd = 0, maxDdPct = 0;
+        var best = null, streakType = null, streakCount = 0, latestDate = null;
+
+        keys.forEach(function (k) {
+          var item = state.days[k];
+          if (!item) return;
+          latestDate = k;
+          if (item.sign === '+') wins++;
+          else if (item.sign === '0') zeros++;
+          else if (item.sign === '-') losses++;
+
+          if (item.sign === '+' || item.sign === '-') {
+            if (item.sign === streakType) streakCount++;
+            else { streakType = item.sign; streakCount = 1; }
+          }
+
+          if (item.pnl !== null && item.pnl !== undefined && !isNaN(item.pnl)) {
+            var val = Number(item.pnl);
+            total += val;
+            withAmount++;
+            if (k.indexOf(mPref) === 0) monthPnl += val;
+            eq += val;
+            if (eq > peak) peak = eq;
+            var dd = peak - eq;
+            if (dd > maxDd) {
+              maxDd = dd;
+              maxDdPct = peak > 0 ? (dd / peak) * 100 : 0;
+            }
+            if (val > 0 && (!best || val > best.pnl)) {
+              best = { key: k, pnl: val };
+            }
+          }
+        });
+
+        var wr = (wins + losses) > 0 ? (wins / (wins + losses)) * 100 : null;
+        return {
+          total: total,
+          monthPnl: monthPnl,
+          wins: wins,
+          zeros: zeros,
+          losses: losses,
+          withAmount: withAmount,
+          wr: wr,
+          balance: dep + total,
+          maxDd: maxDd,
+          maxDdPct: maxDdPct,
+          best: best,
+          streakType: streakType,
+          streakCount: streakCount,
+          latestDate: latestDate
+        };
+      }
+
+      function renderStats() {
+        var s = computeStats();
+        var dep = Number(state.meta.initial_deposit) || 0;
+        var roi = dep > 0 ? (s.total / dep) * 100 : 0;
+
+        var balEl = el('balanceVal');
+        if (balEl) {
+          balEl.textContent = dep > 0 ? fmtMoney(s.balance, false) : fmtMoney(s.total, s.total !== 0);
+          balEl.className = 'bal-val mono ' + (s.total > 0 ? 'win-txt' : (s.total < 0 ? 'loss-txt' : ''));
+        }
+        var roiEl = el('roiPill');
+        if (roiEl) {
+          roiEl.textContent = (roi > 0 ? '+' : '') + roi.toFixed(1) + '%';
+          roiEl.className = 'roi-pill mono ' + (roi > 0 ? 'win' : (roi < 0 ? 'loss' : ''));
+        }
+
+        var totEl = el('stTotal');
+        if (totEl) {
+          totEl.textContent = s.withAmount > 0 ? fmtMoney(s.total, true) : fmtMoney(0, false);
+          totEl.className = 'stat-val mono ' + (s.total > 0 ? 'win-txt' : (s.total < 0 ? 'loss-txt' : 'muted-txt'));
+        }
+        var msEl = el('stMonthSub');
+        if (msEl) msEl.textContent = M_SHORT[state.month] + ' ' + state.year + ': ' + fmtMoney(s.monthPnl, true);
+
+        var wlEl = el('stWL');
+        if (wlEl) wlEl.textContent = s.wins + '+ / ' + s.losses + '− / ' + s.zeros + '=';
+        var wrEl = el('stWinrate');
+        var wbW = el('wbW');
+        var wbE = el('wbE');
+        var wbL = el('wbL');
+        var totalMarked = s.wins + s.zeros + s.losses;
+        if (s.wr !== null) {
+          if (wrEl) wrEl.textContent = s.wr.toFixed(1).replace(/\.0$/, '') + '%';
+          if (wbW) wbW.style.width = ((s.wins / totalMarked) * 100) + '%';
+          if (wbE) wbE.style.width = ((s.zeros / totalMarked) * 100) + '%';
+          if (wbL) wbL.style.width = ((s.losses / totalMarked) * 100) + '%';
+        } else {
+          if (wrEl) wrEl.textContent = '—';
+          if (wbW) wbW.style.width = '0%';
+          if (wbE) wbE.style.width = totalMarked > 0 ? '100%' : '0%';
+          if (wbL) wbL.style.width = '0%';
+        }
+
+        var ddEl = el('stDD');
+        if (ddEl) ddEl.textContent = s.withAmount > 0 ? (s.maxDd > 0 ? fmtMoney(-s.maxDd, true) : fmtMoney(0, false)) : '—';
+        var ddPctEl = el('stDDPct');
+        if (ddPctEl) ddPctEl.textContent = s.maxDdPct > 0 ? ('−' + s.maxDdPct.toFixed(1) + '% от пика') : '0.0% от пика';
+
+        var stEl = el('stStreak');
+        if (stEl) {
+          stEl.textContent = s.streakCount + ' дн.';
+          stEl.className = 'stat-val mono ' + (s.streakCount > 0 ? (s.streakType === '+' ? 'win-txt' : 'loss-txt') : 'muted-txt');
+        }
+        var bdEl = el('stBestDate');
+        var bEl = el('stBest');
+        if (bdEl) bdEl.textContent = s.latestDate ? shortDate(s.latestDate) : '—';
+        if (bEl) bEl.textContent = 'Лучший: ' + (s.best ? fmtMoney(s.best.pnl, true) : '—');
+      }
+
+      // =========================
+      // Growth Chart ("Месяц" & "Весь год")
+      // =========================
+      function balanceBefore(startKeyStr) {
+        var bal = Number(state.meta.initial_deposit) || 0;
+        Object.keys(state.days).forEach(function (k) {
+          var item = state.days[k];
+          if (k < startKeyStr && item && item.pnl !== null && !isNaN(item.pnl)) {
+            bal += Number(item.pnl);
+          }
+        });
+        return bal;
+      }
+
+      function buildChartSeries() {
+        var y = state.year;
+        var m = state.month;
+        var isMonth = state.chartRange === 'month';
+        var start = isMonth ? new Date(y, m, 1) : new Date(y, 0, 1);
+        var end = isMonth ? new Date(y, m, daysInMonth(y, m)) : new Date(y, 11, 31);
+        var t = new Date();
+        var tStr = dtKey(t);
+
+        var pref = isMonth ? (y + '-' + pad2(m + 1) + '-') : (y + '-');
+        var periodKeys = Object.keys(state.days).filter(function (k) {
+          return k.indexOf(pref) === 0;
+        }).sort();
+        var lastK = periodKeys.length ? periodKeys[periodKeys.length - 1] : null;
+
+        var isCurrentPeriod = isMonth
+          ? (y === t.getFullYear() && m === t.getMonth())
+          : (y === t.getFullYear());
+        var curveEnd = isCurrentPeriod
+          ? ((lastK && lastK > tStr) ? lastK : tStr)
+          : dtKey(end);
+
+        var startBal = balanceBefore(dtKey(start));
+        var running = startBal;
+        var periodPnl = 0;
+        var hasNumeric = false;
+        var list = [];
+        var cur = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+
+        while (cur <= end) {
+          var k = dtKey(cur);
+          var item = state.days[k] || null;
+          var has = Boolean(item);
+          var daily = 0;
+          var exact = false;
+
+          if (has && item.pnl !== null && item.pnl !== undefined && !isNaN(item.pnl)) {
+            daily = Number(item.pnl);
+            exact = true;
+            hasNumeric = true;
+            running += daily;
+            periodPnl += daily;
+          }
+
+          list.push({
+            key: k,
+            d: cur.getDate(),
+            m: cur.getMonth(),
+            has: has,
+            sign: has ? item.sign : null,
+            exact: exact,
+            daily: daily,
+            bal: running,
+            inCurve: k <= curveEnd
+          });
+          cur = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + 1);
+        }
+
+        return {
+          isMonth: isMonth,
+          label: isMonth ? (MONTHS[m] + ' ' + y) : (y + ' год'),
+          days: list,
+          startBal: startBal,
+          periodPnl: periodPnl,
+          hasNumeric: hasNumeric
+        };
+      }
+
+      function drawChart() {
+        var canvas = el('equityCanvas');
+        var wrap = el('chartWrap');
+        if (!canvas || !wrap) return;
+
+        var rect = wrap.getBoundingClientRect();
+        var W = Math.max(280, Math.floor(rect.width));
+        var H = Math.max(180, Math.floor(rect.height || 230));
+        var dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+
+        var ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, W, H);
+
+        var data = buildChartSeries();
+        var days = data.days;
+        var startBal = data.startBal;
+        var periodPnl = data.periodPnl;
+        var isDark = state.meta.theme === 'dark';
+
+        var badgeEl = el('chartBadge');
+        if (badgeEl) {
+          var pct = startBal > 0 ? (' (' + (periodPnl > 0 ? '+' : '') + ((periodPnl / startBal) * 100).toFixed(1) + '%)') : '';
+          var pCls = periodPnl > 0 ? 'win-txt' : (periodPnl < 0 ? 'loss-txt' : 'muted-txt');
+          badgeEl.innerHTML = data.label + ': <span class="' + pCls + '" style="margin-left:4px;">' + fmtMoney(periodPnl, periodPnl !== 0) + pct + '</span>';
+        }
+
+        var pad = { t: 18, r: 16, b: 28, l: 52 };
+        var pW = W - pad.l - pad.r;
+        var pH = H - pad.t - pad.b;
+
+        var baseVal = state.chartType === 'line' ? startBal : 0;
+        var ys = state.chartType === 'line'
+          ? [startBal].concat(days.filter(function (d) { return d.inCurve; }).map(function (d) { return d.bal; }))
+          : [0].concat(days.map(function (d) { return d.daily; }));
+        var minV = Math.min.apply(null, ys);
+        var maxV = Math.max.apply(null, ys);
+        if (Math.abs(maxV - minV) < 1e-6) {
+          minV -= 10;
+          maxV += 10;
+        } else {
+          var span = maxV - minV;
+          minV -= span * 0.14;
+          maxV += span * 0.14;
+        }
+
+        var yFor = function (v) { return pad.t + ((maxV - v) / (maxV - minV)) * pH; };
+        var xFor = function (i) { return days.length <= 1 ? pad.l + pW / 2 : pad.l + (i / (days.length - 1)) * pW; };
+        var baseY = yFor(baseVal);
+
+        // Horizontal grid & Y labels
+        ctx.font = '10px ui-monospace, SFMono-Regular, monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (var g = 0; g <= 4; g++) {
+          var gv = minV + ((maxV - minV) * g) / 4;
+          var gy = yFor(gv);
+          ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.08)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(pad.l, gy);
+          ctx.lineTo(W - pad.r, gy);
+          ctx.stroke();
+          ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+          ctx.fillText(fmtCompact(gv) || '0', pad.l - 6, gy);
+        }
+
+        // Dashed baseline
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.45)' : 'rgba(71,85,105,0.42)';
+        ctx.beginPath();
+        ctx.moveTo(pad.l, baseY);
+        ctx.lineTo(W - pad.r, baseY);
+        ctx.stroke();
+        ctx.restore();
+
+        // X-axis labels with strict >= 10px anti-overlap via ctx.measureText()
+        ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+        ctx.font = '10px ui-monospace, SFMono-Regular, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        var minGap = 10;
+        var leftBound = pad.l - 4;
+        var rightBound = W - pad.r + 4;
+        var lastRightEdge = -Infinity;
+
+        function tryDrawXLabel(text, rawX) {
+          var lw = ctx.measureText(text).width;
+          var half = lw / 2;
+          var drawX = rawX;
+          if (drawX - half < leftBound) drawX = leftBound + half;
+          if (drawX + half > rightBound) drawX = rightBound - half;
+          if (drawX - half >= lastRightEdge + minGap) {
+            ctx.fillText(text, drawX, H - pad.b + 8);
+            lastRightEdge = drawX + half;
+            return true;
+          }
+          return false;
+        }
+
+        if (data.isMonth) {
+          var step = pW >= 420 ? 3 : (pW >= 290 ? 5 : 6);
+          for (var i = 0; i < days.length; i += step) {
+            tryDrawXLabel(String(days[i].d), xFor(i));
+          }
+          if (days.length > 1) {
+            tryDrawXLabel(String(days[days.length - 1].d), xFor(days.length - 1));
+          }
+        } else {
+          var sampleW = ctx.measureText('Сен').width;
+          var mStep = pW >= (12 * (sampleW + minGap)) ? 1 : (pW >= (6 * (sampleW + minGap)) ? 2 : 3);
+          for (var mIdx = 0; mIdx < 12; mIdx += mStep) {
+            var firstOfM = days.findIndex(function (d) { return d.m === mIdx && d.d === 1; });
+            if (firstOfM >= 0) {
+              tryDrawXLabel(M_SHORT[mIdx], xFor(firstOfM));
+            }
+          }
+        }
+
+        chartPoints = days.map(function (d, idx) {
+          return Object.assign({}, d, {
+            x: xFor(idx),
+            y: yFor(state.chartType === 'line' ? d.bal : d.daily)
+          });
+        });
+
+        if (!data.hasNumeric) {
+          ctx.fillStyle = isDark ? 'rgba(148,163,184,0.85)' : 'rgba(71,85,105,0.85)';
+          ctx.font = '600 12px Inter, -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('Добавьте дни с суммой PnL за ' + data.label, pad.l + pW / 2, pad.t + pH / 2 - 12);
+          return;
+        }
+
+        if (state.chartType === 'line') {
+          var cp = chartPoints.filter(function (p) { return p.inCurve; });
+          if (cp.length) {
+            ctx.lineWidth = 2.4;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            for (var j = 1; j < cp.length; j++) {
+              ctx.beginPath();
+              ctx.moveTo(cp[j - 1].x, cp[j - 1].y);
+              ctx.lineTo(cp[j].x, cp[j].y);
+              ctx.strokeStyle = cp[j].bal > cp[j - 1].bal
+                ? '#22c55e'
+                : (cp[j].bal < cp[j - 1].bal ? '#ef4444' : (cp[j].bal >= startBal ? '#22c55e' : '#ef4444'));
+              ctx.stroke();
+            }
+            cp.forEach(function (p) {
+              if (!p.has) return;
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, 3.6, 0, Math.PI * 2);
+              ctx.fillStyle = p.sign === '+' ? '#22c55e' : (p.sign === '-' ? '#ef4444' : '#f59e0b');
+              ctx.fill();
+            });
+          }
+        } else {
+          var bw = Math.max(3, Math.min(14, (pW / Math.max(1, days.length)) * 0.72));
+          chartPoints.forEach(function (p) {
+            if (!p.exact) return;
+            var ty = Math.min(p.y, baseY);
+            var bh = Math.max(3, Math.abs(p.y - baseY));
+            ctx.fillStyle = p.daily > 0 ? '#22c55e' : (p.daily < 0 ? '#ef4444' : '#f59e0b');
+            ctx.fillRect(p.x - bw / 2, ty, bw, bh);
+          });
+        }
+
+        if (hoverIndex >= 0 && chartPoints[hoverIndex]) {
+          var hp = chartPoints[hoverIndex];
+          ctx.save();
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(hp.x, pad.t);
+          ctx.lineTo(hp.x, H - pad.b);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      var tipTimer = null;
+      function showTooltip(clientX, autoHide) {
+        var canvas = el('equityCanvas');
+        var tip = el('chartTip');
+        if (!canvas || !tip || !chartPoints.length) return;
+        var rect = canvas.getBoundingClientRect();
+        var x = clientX - rect.left;
+        var nearest = 0;
+        var bestDist = Infinity;
+        for (var i = 0; i < chartPoints.length; i++) {
+          var d = Math.abs(chartPoints[i].x - x);
+          if (d < bestDist) { bestDist = d; nearest = i; }
+        }
+        if (hoverIndex !== nearest) {
+          hoverIndex = nearest;
+          drawChart();
+        }
+        var p = chartPoints[nearest];
+        var stText = !p.has
+          ? 'Без сделок'
+          : (p.sign === '+'
+            ? '🟢 Прибыль: ' + (p.exact ? fmtMoney(p.daily, true) : '+')
+            : (p.sign === '-'
+              ? '🔴 Убыток: ' + (p.exact ? fmtMoney(p.daily, true) : '−')
+              : '🟡 Ноль (0)'));
+        tip.innerHTML = '<strong>' + readableDate(p.key) + '</strong><br/>' + stText + '<br/>Баланс: <strong>' + fmtMoney(p.bal, false) + '</strong>';
+        tip.style.display = 'block';
+        clearTimeout(tipTimer);
+        if (autoHide) tipTimer = setTimeout(clearTooltip, 2400);
+      }
+
+      function clearTooltip() {
+        if (hoverIndex !== -1) {
+          hoverIndex = -1;
+          drawChart();
+        }
+        var tip = el('chartTip');
+        if (tip) tip.style.display = 'none';
+      }
+
+      // =========================
+      // Calendar Rendering ("Месяц" & "Весь год")
+      // =========================
+      function dayClass(item) {
+        if (!item) return '';
+        if (item.sign === '+') return 'd-win';
+        if (item.sign === '-') return 'd-loss';
+        return 'd-even';
+      }
+
+      function renderCalendar() {
+        var container = el('calendarContainer');
+        var titleEl = el('calTitle');
+        if (!container) return;
+        var tKey = todayKey();
+
+        if (state.viewMode === 'month') {
+          if (titleEl) titleEl.textContent = MONTHS[state.month] + ' ' + state.year;
+          var dim = daysInMonth(state.year, state.month);
+          var fw = monIndex(state.year, state.month, 1);
+
+          var mPnl = 0, mHasAmount = false, mWins = 0, mZeros = 0, mLosses = 0;
+          var weeks = [];
+          var curWeekSum = 0, curWeekHas = false, colIdx = 0;
+
+          var mHtml = '<div class="m-head"><div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div></div>'
+            + '<div class="m-grid">';
+
+          for (var pad = 0; pad < fw; pad++) {
+            mHtml += '<div class="d-tile empty"></div>';
+            colIdx++;
+          }
+
+          for (var dn = 1; dn <= dim; dn++) {
+            var mk = dateKey(state.year, state.month, dn);
+            var me = state.days[mk] || null;
+            if (me) {
+              if (me.sign === '+') mWins++;
+              else if (me.sign === '0') mZeros++;
+              else if (me.sign === '-') mLosses++;
+              if (me.pnl !== null && !isNaN(me.pnl)) {
+                var val = Number(me.pnl);
+                mPnl += val;
+                mHasAmount = true;
+                curWeekSum += val;
+                curWeekHas = true;
+              }
+            }
+            var vs = '';
+            var szCls = '';
+            if (me) {
+              vs = fmtCellPnl(me.pnl, me.sign);
+              szCls = cellSizeClass(vs);
+            }
+            mHtml += '<div class="d-tile ' + dayClass(me) + (mk === tKey ? ' today' : '') + '" data-date="' + mk + '" role="button" tabindex="0">'
+              + '<div class="d-top mono"><span>' + dn + '</span>' + (me && me.note ? '<span class="n-dot"></span>' : '') + '</div>'
+              + '<div class="d-val mono ' + szCls + '">' + vs + '</div>'
+              + '</div>';
+
+            colIdx++;
+            if (colIdx === 7) {
+              weeks.push({ sum: curWeekSum, has: curWeekHas });
+              curWeekSum = 0;
+              curWeekHas = false;
+              colIdx = 0;
+            }
+          }
+
+          if (colIdx > 0) {
+            weeks.push({ sum: curWeekSum, has: curWeekHas });
+          }
+
+          mHtml += '</div>';
+
+          // Compact weekly totals row directly below the 7-column grid
+          mHtml += '<div class="weeks-strip">';
+          weeks.forEach(function (w, idx) {
+            var wCls = !w.has ? '' : (w.sum > 0 ? 'win' : (w.sum < 0 ? 'loss' : ''));
+            var wTxtCls = !w.has ? 'muted-txt' : (w.sum > 0 ? 'win-txt' : (w.sum < 0 ? 'loss-txt' : 'even-txt'));
+            mHtml += '<div class="wk-pill ' + wCls + '">'
+              + '<div class="wk-lbl">Нед ' + (idx + 1) + '</div>'
+              + '<div class="wk-val mono ' + wTxtCls + '">' + (w.has ? fmtCompact(w.sum) : '—') + '</div>'
+              + '</div>';
+          });
+          mHtml += '</div>';
+
+          var sumCls = mHasAmount ? (mPnl > 0 ? 'win' : (mPnl < 0 ? 'loss' : '')) : '';
+          var valCls = mHasAmount ? (mPnl > 0 ? 'win-txt' : (mPnl < 0 ? 'loss-txt' : 'even-txt')) : 'muted-txt';
+          mHtml += '<div class="month-summary ' + sumCls + '">'
+            + '  <div>'
+            + '    <div class="stat-label">Итог месяца (' + MONTHS[state.month] + ')</div>'
+            + '    <div class="bal-val mono ' + valCls + '">' + (mHasAmount ? fmtMoney(mPnl, true) : fmtMoney(0, false)) + '</div>'
+            + '  </div>'
+            + '  <div class="mono" style="text-align:right;font-size:12px;font-weight:700;">'
+            + '    <div>' + mWins + '+ / ' + mLosses + '− / ' + mZeros + '=</div>'
+            + '    <div class="stat-sub">Отмечено: ' + (mWins + mZeros + mLosses) + ' дн.</div>'
+            + '  </div>'
+            + '</div>';
+
+          container.innerHTML = mHtml;
+        } else {
+          if (titleEl) titleEl.textContent = state.year + ' год';
+          var yHtml = '<div class="year-view-hint">👁 Режим просмотра года — отмечать и редактировать дни можно во вкладке «Месяц»</div>'
+            + '<div class="year-grid">';
+          for (var m = 0; m < 12; m++) {
+            var yDim = daysInMonth(state.year, m);
+            var yFw = monIndex(state.year, m, 1);
+            var mp = 0, mHas = false;
+            for (var d = 1; d <= yDim; d++) {
+              var ye = state.days[dateKey(state.year, m, d)];
+              if (ye && ye.pnl !== null && !isNaN(ye.pnl)) { mp += Number(ye.pnl); mHas = true; }
+            }
+            yHtml += '<div class="mini-m' + (m === state.month ? ' cur' : '') + '">'
+              + '<div class="mini-m-head">'
+              + '  <button type="button" class="mini-m-btn" data-jump-month="' + m + '"><span>' + MONTHS[m] + '</span><span class="mini-m-arrow">→</span></button>'
+              + '  <span class="mono ' + (mp > 0 ? 'win-txt' : (mp < 0 ? 'loss-txt' : 'muted-txt')) + '" style="font-size:11px;font-weight:800;">' + (mHas ? fmtCompact(mp) : '') + '</span>'
+              + '</div>'
+              + '<div class="mini-days">';
+            for (var p2 = 0; p2 < yFw; p2++) yHtml += '<div></div>';
+            for (var dayNum = 1; dayNum <= yDim; dayNum++) {
+              var yk = dateKey(state.year, m, dayNum);
+              var yd = state.days[yk] || null;
+              yHtml += '<div class="mini-d ' + dayClass(yd) + (yk === tKey ? ' today' : '') + '">' + dayNum + '</div>';
+            }
+            yHtml += '</div></div>';
+          }
+          yHtml += '</div>';
+          container.innerHTML = yHtml;
+        }
+      }
+
+      // =========================
+      // Day Editor Modal
+      // =========================
+      function closeAllModals() {
+        ['dayModal', 'shareModal', 'resetModal'].forEach(function (id) {
+          var node = el(id);
+          if (node) {
+            node.classList.remove('open');
+            node.setAttribute('aria-hidden', 'true');
+          }
+        });
+        state.editingDate = null;
+        safeTg(function (t) { if (t.BackButton) t.BackButton.hide(); });
+      }
+
+      function syncSignButtons() {
+        var grp = el('signButtonsGroup');
+        if (grp) {
+          grp.querySelectorAll('[data-sign]').forEach(function (btn) {
+            btn.classList.toggle('active', btn.dataset.sign === state.editingSign);
+          });
+        }
+        var hint = el('statusHint');
+        if (hint) {
+          hint.textContent = state.editingSign === '+'
+            ? 'Прибыльный (+)'
+            : (state.editingSign === '-' ? 'Убыточный (−)' : 'Ноль (0)');
+        }
+      }
+
+      function openDayModal(dateKeyStr) {
+        if (!dateKeyStr) return;
+        haptic('tap');
+        state.editingDate = dateKeyStr;
+        var item = state.days[dateKeyStr] || null;
+        state.editingSign = item ? item.sign : '+';
+
+        var title = el('dayModalTitle');
+        var suf = el('dayCurSuf');
+        var amt = el('dayAmountInput');
+        var note = el('dayNoteInput');
+        var delBtn = el('delDayBtn');
+        var modal = el('dayModal');
+
+        if (title) title.textContent = readableDate(dateKeyStr);
+        if (suf) suf.textContent = state.meta.currency || '$';
+        if (amt) amt.value = (item && item.pnl !== null && item.pnl !== 0) ? Math.abs(item.pnl) : (item && item.sign === '0' ? '0' : '');
+        if (note) note.value = (item && item.note) ? item.note : '';
+        if (delBtn) delBtn.style.visibility = item ? 'visible' : 'hidden';
+
+        syncSignButtons();
+
+        if (modal) {
+          modal.classList.add('open');
+          modal.setAttribute('aria-hidden', 'false');
+        }
+        safeTg(function (t) { if (t.BackButton) t.BackButton.show(); });
+      }
+
+      function saveDayFromModal() {
+        if (!state.editingDate) return;
+        var key = state.editingDate;
+        var p = key.split('-').map(Number);
+        var amtEl = el('dayAmountInput');
+        var noteEl = el('dayNoteInput');
+        var rawAmt = amtEl ? amtEl.value.trim() : '';
+        var note = noteEl ? noteEl.value.trim() : '';
+
+        var sign = state.editingSign || '+';
+        var pnl = null;
+
+        if (rawAmt !== '') {
+          var parsed = parseDecimal(rawAmt);
+          if (isNaN(parsed)) {
+            showToast('Введите корректную сумму');
+            return;
+          }
+          if (parsed === 0) {
+            sign = '0';
+            pnl = 0;
+          } else if (rawAmt.charAt(0) === '-') {
+            sign = '-';
+            pnl = -Math.abs(parsed);
+          } else {
+            if (sign === '0') sign = '+';
+            pnl = sign === '-' ? -Math.abs(parsed) : Math.abs(parsed);
+          }
+        } else if (sign === '0') {
+          pnl = 0;
+        }
+
+        state.days[key] = { sign: sign, pnl: pnl, note: note };
+        saveMonthChunk(p[0], p[1] - 1);
+        haptic('ok');
+        closeAllModals();
+        renderAll();
+        showToast('День сохранён');
+      }
+
+      function deleteDayFromModal() {
+        if (!state.editingDate) return;
+        var key = state.editingDate;
+        var p = key.split('-').map(Number);
+        delete state.days[key];
+        saveMonthChunk(p[0], p[1] - 1);
+        haptic('tap');
+        closeAllModals();
+        renderAll();
+        showToast('День удалён');
+      }
+
+      // =========================
+      // Share Card PNG (900x520)
+      // =========================
+      function drawShareCard() {
+        var c = el('shareCanvas');
+        if (!c) return;
+        var ctx = c.getContext('2d');
+        if (!ctx) return;
+
+        var W = 900, H = 520;
+        var hideAmounts = Boolean(el('hideAmtChk') && el('hideAmtChk').checked);
+        var s = computeStats();
+        var cd = buildChartSeries();
+
+        var g = ctx.createLinearGradient(0, 0, W, H);
+        g.addColorStop(0, '#0b101b');
+        g.addColorStop(1, '#162033');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(20, 20, W - 40, H - 40);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '800 32px Inter, -apple-system, sans-serif';
+        ctx.fillText('PnL Календарь — ' + cd.label, 48, 74);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 18px Inter, -apple-system, sans-serif';
+        ctx.fillText(
+          'Винрейт: ' + (s.wr !== null ? s.wr.toFixed(1) + '%' : '—')
+          + '  •  Дней: ' + s.wins + '+ / ' + s.losses + '− / ' + s.zeros + '=',
+          48, 108
+        );
+
+        var isPos = cd.periodPnl >= 0;
+        ctx.fillStyle = isPos ? '#22c55e' : '#ef4444';
+        ctx.font = '800 54px ui-monospace, SFMono-Regular, monospace';
+        var hero = hideAmounts
+          ? (cd.startBal > 0 ? ((cd.periodPnl > 0 ? '+' : '') + ((cd.periodPnl / cd.startBal) * 100).toFixed(1) + '% ROI') : (s.wr !== null ? s.wr.toFixed(1) + '% WR' : '—'))
+          : fmtMoney(cd.periodPnl, true);
+        ctx.fillText(hero, 48, 184);
+
+        var cp = cd.days.filter(function (d) { return d.inCurve; });
+        if (cd.hasNumeric && cp.length > 1) {
+          var vs = [cd.startBal].concat(cp.map(function (d) { return d.bal; }));
+          var mn = Math.min.apply(null, vs);
+          var mx = Math.max.apply(null, vs);
+          var sp = Math.max(1, mx - mn);
+          ctx.beginPath();
+          cp.forEach(function (d, i) {
+            var x = 48 + (i / (cp.length - 1)) * (W - 96);
+            var y = 430 - ((d.bal - mn) / sp) * 185;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          });
+          ctx.strokeStyle = isPos ? '#22c55e' : '#ef4444';
+          ctx.lineWidth = 4;
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 18px Inter, -apple-system, sans-serif';
+        ctx.fillText('Веду статистику в Telegram: ' + BOT_HANDLE, 48, H - 38);
+      }
+
+      function downloadFile(content, filename, mime) {
+        var blob = new Blob([content], { type: mime });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      function renderAll() {
+        renderStats();
+        drawChart();
+        renderCalendar();
+      }
+
+      // =========================
+      // Event Bindings
+      // =========================
+      safeTg(function (t) {
+        t.ready();
+        t.expand();
+        if (typeof t.disableVerticalSwipes === 'function') t.disableVerticalSwipes();
+        if (t.BackButton) t.BackButton.onClick(closeAllModals);
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeAllModals();
+      });
+
+      on('themeBtn', 'click', function () {
+        haptic('sel');
+        state.meta.theme = state.meta.theme === 'dark' ? 'light' : 'dark';
+        saveMeta();
+        applyTheme();
+        drawChart();
+        showToast(state.meta.theme === 'dark' ? 'Тёмная тема' : 'Светлая тема');
+      });
+
+      var depSaveTimer = null;
+      on('depositInput', 'input', function (e) {
+        var parsed = parseDecimal(e.target.value);
+        state.meta.initial_deposit = (!isNaN(parsed) && parsed > 0) ? parsed : 0;
+        saveMeta();
+        renderStats();
+        drawChart();
+        var ind = el('depSaved');
+        if (ind) {
+          ind.classList.add('show');
+          clearTimeout(depSaveTimer);
+          depSaveTimer = setTimeout(function () { ind.classList.remove('show'); }, 1400);
+        }
+      });
+
+      on('currencySelect', 'change', function (e) {
+        haptic('sel');
+        state.meta.currency = e.target.value;
+        saveMeta();
+        renderAll();
+      });
+
+      on('chartRangeGroup', 'click', function (e) {
+        var btn = e.target.closest('.pill');
+        if (!btn || !btn.dataset.range) return;
+        haptic('sel');
+        state.chartRange = btn.dataset.range;
+        clearTooltip();
+        syncPills();
+        drawChart();
+      });
+
+      on('chartTypeGroup', 'click', function (e) {
+        var btn = e.target.closest('.pill');
+        if (!btn || !btn.dataset.type) return;
+        haptic('sel');
+        state.chartType = btn.dataset.type;
+        clearTooltip();
+        syncPills();
+        drawChart();
+      });
+
+      var canvasEl = el('equityCanvas');
+      if (canvasEl) {
+        canvasEl.addEventListener('mousemove', function (e) { showTooltip(e.clientX, false); }, { passive: true });
+        canvasEl.addEventListener('mouseleave', clearTooltip);
+        canvasEl.addEventListener('touchstart', function (e) {
+          if (e.touches && e.touches[0]) showTooltip(e.touches[0].clientX, true);
+        }, { passive: true });
+      }
+      window.addEventListener('resize', drawChart);
+
+      on('calPrevBtn', 'click', function () {
+        haptic('sel');
+        if (state.viewMode === 'year') {
+          state.year--;
+        } else {
+          if (state.month === 0) { state.month = 11; state.year--; }
+          else state.month--;
+        }
+        renderAll();
+      });
+
+      on('calNextBtn', 'click', function () {
+        haptic('sel');
+        if (state.viewMode === 'year') {
+          state.year++;
+        } else {
+          if (state.month === 11) { state.month = 0; state.year++; }
+          else state.month++;
+        }
+        renderAll();
+      });
+
+      on('calTodayBtn', 'click', function () {
+        haptic('sel');
+        var t = new Date();
+        state.year = t.getFullYear();
+        state.month = t.getMonth();
+        state.viewMode = 'month';
+        syncPills();
+        renderAll();
+      });
+
+      on('calViewGroup', 'click', function (e) {
+        var btn = e.target.closest('.pill');
+        if (!btn || !btn.dataset.view) return;
+        haptic('sel');
+        state.viewMode = btn.dataset.view;
+        syncPills();
+        renderCalendar();
+      });
+
+      // Delegated click handler on #calendarContainer
+      on('calendarContainer', 'click', function (e) {
+        var jm = e.target.closest('[data-jump-month]');
+        if (jm && jm.dataset.jumpMonth !== undefined) {
+          haptic('sel');
+          state.month = Number(jm.dataset.jumpMonth);
+          state.viewMode = 'month';
+          syncPills();
+          renderAll();
+          return;
+        }
+        // Editing days is strictly allowed only in "Месяц" view
+        if (state.viewMode !== 'month') return;
+        var cell = e.target.closest('[data-date]');
+        if (cell && cell.dataset.date) {
+          openDayModal(cell.dataset.date);
+        }
+      });
+
+      // Day Modal events
+      on('signButtonsGroup', 'click', function (e) {
+        var btn = e.target.closest('[data-sign]');
+        if (!btn) return;
+        haptic('sel');
+        state.editingSign = btn.dataset.sign;
+        if (state.editingSign === '0') {
+          var amt = el('dayAmountInput');
+          if (amt) amt.value = '0';
+        }
+        syncSignButtons();
+      });
+
+      on('dayAmountInput', 'input', function (e) {
+        var v = e.target.value.trim();
+        if (v.charAt(0) === '-') {
+          state.editingSign = '-';
+          syncSignButtons();
+        } else if (v.charAt(0) === '+') {
+          state.editingSign = '+';
+          syncSignButtons();
+        }
+      });
+
+      on('saveDayBtn', 'click', saveDayFromModal);
+      on('delDayBtn', 'click', deleteDayFromModal);
+      on('closeDayBtn', 'click', closeAllModals);
+      on('dayModal', 'click', function (e) {
+        if (e.target === el('dayModal')) closeAllModals();
+      });
+
+      // Share Modal events
+      on('shareBtn', 'click', function () {
+        haptic('tap');
+        var m = el('shareModal');
+        if (m) { m.classList.add('open'); m.setAttribute('aria-hidden', 'false'); }
+        drawShareCard();
+        safeTg(function (t) { if (t.BackButton) t.BackButton.show(); });
+      });
+      on('closeShareBtn', 'click', closeAllModals);
+      on('cancelShareBtn', 'click', closeAllModals);
+      on('shareModal', 'click', function (e) {
+        if (e.target === el('shareModal')) closeAllModals();
+      });
+      on('hideAmtChk', 'change', drawShareCard);
+      on('dlShareBtn', 'click', function () {
+        var c = el('shareCanvas');
+        if (!c) return;
+        var a = document.createElement('a');
+        a.download = 'pnl_' + state.year + '_' + pad2(state.month + 1) + '.png';
+        a.href = c.toDataURL('image/png');
+        a.click();
+        showToast('PNG сохранён');
+      });
+
+      // Export / Import
+      on('expJsonBtn', 'click', function () {
+        downloadFile(
+          JSON.stringify({ v: 8, userId: userId, meta: state.meta, days: state.days }, null, 2),
+          'pnl_backup_' + todayKey() + '.json',
+          'application/json'
+        );
+        showToast('JSON сохранён');
+      });
+
+      on('impJsonInput', 'change', function (e) {
+        var f = e.target.files && e.target.files[0];
+        if (!f) return;
+        var reader = new FileReader();
+        reader.onload = function (ev) {
+          try {
+            var parsed = JSON.parse(ev.target.result);
+            var rawDays = parsed.days || parsed.entries || parsed;
+            if (rawDays && typeof rawDays === 'object') {
+              Object.keys(rawDays).forEach(function (k) {
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
+                var n = normalizeDay(rawDays[k]);
+                if (n) state.days[k] = n;
+              });
+            }
+            if (parsed.meta) {
+              if (parsed.meta.currency) state.meta.currency = parsed.meta.currency;
+              var depVal = parsed.meta.initial_deposit !== undefined
+                ? parsed.meta.initial_deposit
+                : parsed.meta.initialDeposit;
+              if (!isNaN(Number(depVal))) {
+                state.meta.initial_deposit = Math.max(0, Number(depVal));
+              }
+            }
+            saveMeta();
+            saveLocal();
+            syncInputs();
+            renderAll();
+            showToast('Данные импортированы');
+          } catch (_) {
+            showToast('Ошибка чтения JSON');
+          }
+        };
+        reader.readAsText(f);
+        e.target.value = '';
+      });
+
+      on('expCsvBtn', 'click', function () {
+        var ks = Object.keys(state.days).sort();
+        if (!ks.length) { showToast('Нет записей'); return; }
+        var rows = [['Дата', 'Статус', 'PnL', 'Валюта', 'Заметка']];
+        ks.forEach(function (k) {
+          var d = state.days[k];
+          rows.push([k, d.sign, d.pnl !== null ? d.pnl : '', state.meta.currency, '"' + (d.note || '').replace(/"/g, '""') + '"']);
+        });
+        downloadFile('\uFEFF' + rows.map(function (r) { return r.join(';'); }).join('\n'), 'pnl_' + todayKey() + '.csv', 'text/csv;charset=utf-8;');
+        showToast('CSV сохранён');
+      });
+
+      // Reset Profile Modal
+      on('resetProfBtn', 'click', function () {
+        var m = el('resetModal');
+        if (m) { m.classList.add('open'); m.setAttribute('aria-hidden', 'false'); }
+        safeTg(function (t) { if (t.BackButton) t.BackButton.show(); });
+      });
+      on('closeResetBtn', 'click', closeAllModals);
+      on('cancelResetBtn', 'click', closeAllModals);
+      on('resetModal', 'click', function (e) {
+        if (e.target === el('resetModal')) closeAllModals();
+      });
+      on('confirmResetBtn', 'click', function () {
+        state.days = {};
+        state.meta.initial_deposit = 0;
+        state.meta.currency = '$';
+        try {
+          localStorage.removeItem(LOCAL_KEY);
+          localStorage.removeItem(LEGACY_V7_KEY);
+        } catch (_) {}
+        if (hasCloud) {
+          safeTg(function (t) {
+            t.CloudStorage.getKeys(function (err, ks) {
+              if (err || !Array.isArray(ks)) return;
+              var my = ks.filter(function (k) {
+                return k === CLOUD_META_KEY || k.indexOf(CLOUD_MONTH_PREF) === 0;
+              });
+              if (my.length) t.CloudStorage.removeItems(my, function () {});
+            });
+          });
+        }
+        saveLocal();
+        syncInputs();
+        renderAll();
+        closeAllModals();
+        showToast('Профиль очищен');
+      });
+
+      // Instant synchronous first render from localStorage
+      loadLocal();
+      renderBadge();
+      applyTheme();
+      syncInputs();
+      syncPills();
+      renderAll();
+
+      // Non-blocking background CloudStorage sync (3s timeout)
+      syncCloudBackground();
+    })();
+  </script>
+</body>
+</html>
