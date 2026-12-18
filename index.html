@@ -1,0 +1,2980 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>PnL Календарь — Telegram Mini App</title>
+  <!-- Официальный SDK Telegram Mini Apps -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    /* ==================== ПЕРЕМЕННЫЕ И ТЕМЫ ==================== */
+    :root {
+      --bg-body: #0b0f17;
+      --bg-surface: #121824;
+      --bg-card: #161d2c;
+      --bg-input: #0e1420;
+      --bg-hover: #1f293d;
+      --border: #263248;
+      --border-subtle: #1c2538;
+
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+
+      --win: #22c55e;
+      --win-text: #4ade80;
+      --win-bg: rgba(34, 197, 94, 0.25);
+      --win-border: #22c55e;
+
+      --loss: #ef4444;
+      --loss-text: #f87171;
+      --loss-bg: rgba(239, 68, 68, 0.25);
+      --loss-border: #ef4444;
+
+      --even-bg: rgba(148, 163, 184, 0.16);
+      --even-border: rgba(148, 163, 184, 0.45);
+
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.16);
+
+      --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28);
+      --shadow-lg: 0 20px 44px rgba(0, 0, 0, 0.62);
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 18px;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    html[data-theme="light"] {
+      --bg-body: #eef2f6;
+      --bg-surface: #ffffff;
+      --bg-card: #ffffff;
+      --bg-input: #f8fafc;
+      --bg-hover: #e2e8f0;
+      --border: #cbd5e1;
+      --border-subtle: #e2e8f0;
+
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #64748b;
+
+      --win: #16a34a;
+      --win-text: #15803d;
+      --win-bg: rgba(22, 163, 74, 0.20);
+      --win-border: #16a34a;
+
+      --loss: #dc2626;
+      --loss-text: #b91c1c;
+      --loss-bg: rgba(220, 38, 38, 0.20);
+      --loss-border: #dc2626;
+
+      --even-bg: rgba(100, 116, 139, 0.14);
+      --even-border: rgba(100, 116, 139, 0.45);
+
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.12);
+
+      --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.06);
+      --shadow-lg: 0 18px 40px rgba(15, 23, 42, 0.16);
+    }
+
+    /* ==================== БАЗА И СВОБОДНАЯ ПРОКРУТКА ==================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      position: static;
+      margin: 0;
+      padding: 0;
+      height: auto;
+      min-height: 100%;
+      overflow-y: auto;
+      overflow-x: auto;
+      touch-action: pan-x pan-y;
+      -webkit-overflow-scrolling: touch;
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.4;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      padding: 0;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .win-text { color: var(--win-text); }
+    .loss-text { color: var(--loss-text); }
+    .muted-text { color: var(--text-muted); }
+    .hidden { display: none !important; }
+
+    .scroll-x {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x pan-y;
+    }
+
+    /* ==================== ВЕРХНЯЯ ШАПКА ==================== */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+    }
+
+    .header-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #22c55e, #0ea5e9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 13px;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(34, 197, 94, 0.25);
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 800;
+      margin: 0;
+      line-height: 1.15;
+    }
+
+    .brand-sub-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .storage-badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .storage-badge.cloud {
+      background: var(--accent-soft);
+      border-color: rgba(56, 189, 248, 0.4);
+      color: var(--accent);
+    }
+
+    .user-greet {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .btn-theme {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 11px;
+      border-radius: 11px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .btn-theme:active { transform: scale(0.96); }
+
+    .btn-share-top {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 8px 12px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(34, 197, 94, 0.25);
+      white-space: nowrap;
+    }
+
+    .btn-share-top:active { transform: scale(0.96); }
+
+    /* ==================== ОСНОВНОЙ КОНТЕЙНЕР ==================== */
+    .main {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 12px 12px calc(38px + var(--safe-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      height: auto;
+      overflow: visible;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* ==================== ПАНЕЛЬ НАЧАЛЬНОГО ДЕПОЗИТА ==================== */
+    .deposit-banner {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 12px;
+      align-items: center;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    @media (max-width: 620px) {
+      .deposit-banner { grid-template-columns: 1fr; }
+    }
+
+    .deposit-left {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .deposit-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .deposit-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .deposit-saved-hint {
+      font-size: 11px;
+      color: var(--win-text);
+      font-weight: 700;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    .deposit-saved-hint.visible { opacity: 1; }
+
+    .deposit-input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .deposit-field {
+      flex: 1 1 auto;
+      min-width: 0;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .deposit-field:focus { border-color: var(--accent); }
+
+    .deposit-currency {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 10px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-main);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .deposit-right {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .balance-col {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .balance-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .balance-val {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .roi-pill {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .roi-pill.win { background: var(--win-bg); border-color: var(--win-border); color: var(--win-text); }
+    .roi-pill.loss { background: var(--loss-bg); border-color: var(--loss-border); color: var(--loss-text); }
+
+    /* ==================== KPI ДАШБОРД ==================== */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    @media (min-width: 680px) {
+      .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .kpi-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .kpi-badge.win { background: var(--win-bg); border-color: var(--win-border); color: var(--win-text); }
+    .kpi-badge.loss { background: var(--loss-bg); border-color: var(--loss-border); color: var(--loss-text); }
+
+    .kpi-val {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .winbar {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bg-input);
+      overflow: hidden;
+      display: flex;
+    }
+
+    .winbar-w { background: var(--win); height: 100%; transition: width 0.3s ease; }
+    .winbar-l { background: var(--loss); height: 100%; transition: width 0.3s ease; }
+
+    /* ==================== ПЕРЕКЛЮЧАТЕЛИ (PILLS) ==================== */
+    .pill-group {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 3px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .pill {
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .pill.active {
+      background: var(--bg-card);
+      color: var(--text-main);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* ==================== ГРАФИК ДИНАМИКИ РОСТА ==================== */
+    .chart-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .chart-title {
+      font-size: 15px;
+      font-weight: 800;
+      margin: 0;
+    }
+
+    .chart-summary {
+      font-size: 12px;
+      font-weight: 700;
+      margin-top: 3px;
+      color: var(--text-muted);
+    }
+
+    .chart-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .dot.win { background: #22c55e; }
+    .dot.loss { background: #ef4444; }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 235px;
+      border-radius: var(--radius-md);
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      touch-action: pan-x pan-y;
+    }
+
+    #equityCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: pan-x pan-y;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      z-index: 6;
+      background: rgba(15, 23, 42, 0.95);
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 11px;
+      padding: 7px 11px;
+      font-size: 11px;
+      line-height: 1.45;
+      pointer-events: none;
+      display: none;
+      max-width: calc(100% - 16px);
+      box-shadow: var(--shadow-lg);
+    }
+
+    /* ==================== КАЛЕНДАРЬ ==================== */
+    .cal-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .nav-pill {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .nav-arrow {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      color: var(--text-main);
+    }
+
+    .nav-arrow:active { background: var(--bg-hover); }
+
+    .nav-title {
+      font-size: 14px;
+      font-weight: 800;
+      padding: 0 8px;
+      min-width: 122px;
+      text-align: center;
+    }
+
+    /* Наглядная легенда цветов календаря */
+    .cal-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      border-radius: 11px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .cal-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 4px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .cal-swatch.win { background: var(--win-bg); border: 1.5px solid var(--win-border); }
+    .cal-swatch.loss { background: var(--loss-bg); border: 1.5px solid var(--loss-border); }
+    .cal-swatch.even { background: var(--even-bg); border: 1.5px solid var(--even-border); }
+    .cal-swatch.today { background: transparent; border: 2px solid var(--accent); }
+
+    /* Помесячная сетка с колонкой итогов по неделям */
+    .month-table-inner {
+      min-width: 540px;
+    }
+
+    .weekdays-row {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr) 82px;
+      gap: 6px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+    }
+
+    .month-week-row {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr) 82px;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .day-tile {
+      position: relative;
+      min-height: 62px;
+      border-radius: 11px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      padding: 6px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: space-between;
+      color: var(--text-muted);
+      transition: transform 0.1s ease;
+      user-select: none;
+    }
+
+    .day-tile:active { transform: scale(0.95); }
+    .day-tile.empty { background: transparent; border-color: transparent; pointer-events: none; }
+    .day-tile.today { box-shadow: 0 0 0 2px var(--accent); }
+
+    /* Яркое цветовое обозначение прибыльных/убыточных дней */
+    .day-tile.day-win {
+      background: var(--win-bg);
+      border: 1.5px solid var(--win-border);
+      color: var(--win-text);
+    }
+
+    .day-tile.day-loss {
+      background: var(--loss-bg);
+      border: 1.5px solid var(--loss-border);
+      color: var(--loss-text);
+    }
+
+    .day-tile.day-even {
+      background: var(--even-bg);
+      border: 1.5px solid var(--even-border);
+      color: var(--text-main);
+    }
+
+    .day-top-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .day-num {
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .day-indicators {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+    }
+
+    .status-dot.win { background: #22c55e; }
+    .status-dot.loss { background: #ef4444; }
+    .status-dot.even { background: #94a3b8; }
+
+    .note-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .day-val {
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .week-total-cell {
+      min-height: 62px;
+      border-radius: 11px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 2px;
+    }
+
+    .week-total-cell.win { background: var(--win-bg); border-color: var(--win-border); }
+    .week-total-cell.loss { background: var(--loss-bg); border-color: var(--loss-border); }
+
+    /* Годовой вид (12 мини-месяцев) */
+    .year-grid {
+      display: grid;
+      grid-template-columns: repeat(1, 1fr);
+      gap: 10px;
+    }
+
+    @media (min-width: 500px) {
+      .year-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (min-width: 780px) {
+      .year-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .mini-month {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px;
+    }
+
+    .mini-month.current { border-color: var(--accent); }
+
+    .mini-month-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .mini-month-btn {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-main);
+      text-align: left;
+    }
+
+    .mini-days {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+
+    .mini-day-btn {
+      aspect-ratio: 1 / 1;
+      border-radius: 6px;
+      background: var(--bg-card);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .mini-day-btn:active { transform: scale(0.92); }
+    .mini-day-btn.today { box-shadow: 0 0 0 1.5px var(--accent); }
+    .mini-day-btn.day-win { background: #22c55e; border-color: #22c55e; color: #ffffff; }
+    .mini-day-btn.day-loss { background: #ef4444; border-color: #ef4444; color: #ffffff; }
+    .mini-day-btn.day-even { background: #64748b; border-color: #64748b; color: #ffffff; }
+
+    /* ==================== НИЖНЯЯ ПАНЕЛЬ БЭКАПА ==================== */
+    .footer-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    .btn-tool {
+      padding: 9px 13px;
+      border-radius: 11px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-tool:active { transform: scale(0.96); }
+
+    /* ==================== BOTTOM-SHEET МОДАЛКИ ==================== */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .sheet-backdrop.open { display: flex; }
+
+    .sheet {
+      width: 100%;
+      max-width: 520px;
+      max-height: 88dvh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      background: var(--bg-card);
+      border-top: 1px solid var(--border);
+      border-radius: 22px 22px 0 0;
+      padding: 10px 16px calc(20px + var(--safe-bottom));
+      box-shadow: var(--shadow-lg);
+      animation: sheetUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes sheetUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    .sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border);
+      margin: 0 auto 12px;
+    }
+
+    .sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .sheet-title {
+      font-size: 16px;
+      font-weight: 800;
+      margin: 0;
+    }
+
+    .sheet-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--bg-input);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+
+    .form-group { margin-bottom: 14px; }
+
+    .form-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .status-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .status-btn {
+      padding: 14px 10px;
+      border-radius: 13px;
+      background: var(--bg-input);
+      border: 1.5px solid var(--border);
+      font-size: 13px;
+      font-weight: 800;
+      transition: all 0.15s ease;
+    }
+
+    .status-btn.win-btn { color: var(--win-text); }
+    .status-btn.loss-btn { color: var(--loss-text); }
+
+    .status-btn.win-btn.active {
+      background: #22c55e;
+      border-color: #22c55e;
+      color: #fff;
+      box-shadow: 0 6px 16px rgba(34, 197, 94, 0.32);
+    }
+
+    .status-btn.loss-btn.active {
+      background: #ef4444;
+      border-color: #ef4444;
+      color: #fff;
+      box-shadow: 0 6px 16px rgba(239, 68, 68, 0.32);
+    }
+
+    .input-box { position: relative; }
+
+    .field-input, .field-textarea {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 12px 14px;
+      font-size: 15px;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .field-input:focus, .field-textarea:focus { border-color: var(--accent); }
+
+    .field-textarea {
+      resize: none;
+      min-height: 74px;
+      font-size: 14px;
+    }
+
+    .input-suffix {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .btn-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-block-primary {
+      width: 100%;
+      padding: 13px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 800;
+      box-shadow: 0 6px 18px rgba(34, 197, 94, 0.25);
+    }
+
+    .btn-secondary {
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      text-align: center;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-danger-outline {
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--loss-bg);
+      border: 1px solid var(--loss-border);
+      color: var(--loss-text);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    /* Карточка "Поделиться" */
+    .share-preview-wrap {
+      width: 100%;
+      max-width: 280px;
+      margin: 0 auto 14px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-lg);
+      background: #0b0e14;
+    }
+
+    #shareCanvas {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+
+    .switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .switch input { opacity: 0; width: 0; height: 0; }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: var(--border);
+      border-radius: 999px;
+      transition: 0.2s;
+      cursor: pointer;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+
+    .switch input:checked + .slider { background: #22c55e; }
+    .switch input:checked + .slider::before { transform: translateX(20px); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 999px;
+      padding: 9px 16px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: var(--shadow-lg);
+      display: none;
+      white-space: nowrap;
+    }
+
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== ШАПКА ==================== -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-logo">PnL</div>
+        <div>
+          <h1 class="brand-title">PnL Календарь</h1>
+          <div class="brand-sub-row">
+            <span id="storageBadge" class="storage-badge">Локально</span>
+            <span id="userGreet" class="user-greet hidden"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="headerThemeBtn" class="btn-theme" title="Переключить тему">
+          <span id="headerThemeIcon">🌙</span>
+          <span id="headerThemeText">Тёмная</span>
+        </button>
+
+        <button id="openShareBtn" class="btn-share-top" title="Поделиться результатом">
+          <span>📤</span>
+          <span>Поделиться</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== ОСНОВНОЙ КОНТЕНТ ==================== -->
+  <main class="main">
+
+    <!-- 1. ПАНЕЛЬ «НАЧАЛЬНЫЙ ДЕПОЗИТ И ТЕКУЩИЙ БАЛАНС» -->
+    <section class="deposit-banner" aria-label="Начальный депозит и баланс">
+      <div class="deposit-left">
+        <div class="deposit-label-row">
+          <label for="mainDepositInput" class="deposit-title">Начальный депозит</label>
+          <span id="depositSavedHint" class="deposit-saved-hint">✓ Сохранено</span>
+        </div>
+        <div class="deposit-input-row">
+          <input
+            id="mainDepositInput"
+            class="deposit-field mono"
+            type="text"
+            inputmode="decimal"
+            placeholder="Напр. 1000"
+          />
+          <select id="mainCurrencySelect" class="deposit-currency" aria-label="Валюта">
+            <option value="$">$ USD</option>
+            <option value="€">€ EUR</option>
+            <option value="₽">₽ RUB</option>
+            <option value="USDT">USDT</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="deposit-right">
+        <div class="balance-col">
+          <span class="balance-label">Текущий баланс</span>
+          <span id="currentBalanceVal" class="balance-val mono">0 $</span>
+        </div>
+        <span id="mainRoiPill" class="roi-pill mono">0%</span>
+      </div>
+    </section>
+
+    <!-- 2. ДАШБОРД СТАТИСТИКИ -->
+    <section class="kpi-grid" aria-label="Статистика">
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Общий PnL</span>
+          <span id="kpiRoiBadge" class="kpi-badge hidden">+0%</span>
+        </div>
+        <div id="kpiTotalPnl" class="kpi-val mono">0 $</div>
+        <div id="kpiMonthPnl" class="kpi-sub">Месяц: 0 $</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Винрейт</span>
+          <span id="kpiWinLoss" class="kpi-sub mono">0+ / 0−</span>
+        </div>
+        <div id="kpiWinrate" class="kpi-val mono">—</div>
+        <div class="winbar">
+          <div id="winbarW" class="winbar-w" style="width:0%"></div>
+          <div id="winbarL" class="winbar-l" style="width:0%"></div>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Макс. просадка</span>
+          <span id="kpiDdPct" class="kpi-badge loss hidden">−0%</span>
+        </div>
+        <div id="kpiDrawdown" class="kpi-val mono loss-text">—</div>
+        <div id="kpiDrawdownSub" class="kpi-sub">От пика капитала</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Текущая серия</span>
+          <span id="kpiBestDate" class="kpi-sub mono">—</span>
+        </div>
+        <div id="kpiStreak" class="kpi-val mono">0 дн.</div>
+        <div id="kpiBestVal" class="kpi-sub">Лучший: —</div>
+      </div>
+    </section>
+
+    <!-- 3. ГРАФИК ДИНАМИКИ РОСТА (РЕАЛЬНАЯ КАЛЕНДАРНАЯ ШКАЛА) -->
+    <section class="card" aria-label="График динамики роста">
+      <div class="chart-top">
+        <div>
+          <h2 class="chart-title">📈 Динамика роста</h2>
+          <div id="chartSummary" class="chart-summary mono">Загрузка...</div>
+        </div>
+
+        <div class="chart-controls">
+          <div id="chartTypeGroup" class="pill-group">
+            <button type="button" class="pill active" data-type="line">Кривая</button>
+            <button type="button" class="pill" data-type="bar">По дням</button>
+          </div>
+          <div id="chartPeriodGroup" class="pill-group">
+            <button type="button" class="pill active" data-period="year">Весь год</button>
+            <button type="button" class="pill" data-period="month">Месяц</button>
+            <button type="button" class="pill" data-period="30d">30 дн.</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Легенда графика -->
+      <div class="chart-legend">
+        <span class="legend-item"><span class="dot win"></span>Прибыльный день</span>
+        <span class="legend-item"><span class="dot loss"></span>Убыточный день</span>
+      </div>
+
+      <div id="chartWrap" class="chart-wrap">
+        <canvas id="equityCanvas"></canvas>
+        <div id="chartTooltip" class="chart-tooltip mono"></div>
+      </div>
+    </section>
+
+    <!-- 4. КАЛЕНДАРЬ (МЕСЯЦ / ГОД) -->
+    <section class="card" aria-label="Календарь">
+      <div class="cal-header">
+        <div class="nav-pill">
+          <button id="calPrevBtn" class="nav-arrow" aria-label="Назад">◀</button>
+          <span id="calTitle" class="nav-title">Декабрь 2026</span>
+          <button id="calNextBtn" class="nav-arrow" aria-label="Вперёд">▶</button>
+        </div>
+
+        <div id="calViewGroup" class="pill-group">
+          <button type="button" class="pill active" data-view="month">Месяц</button>
+          <button type="button" class="pill" data-view="year">Год</button>
+        </div>
+      </div>
+
+      <!-- Легенда цветов календаря -->
+      <div class="cal-legend">
+        <span class="legend-item"><span class="cal-swatch win"></span>Прибыльный день</span>
+        <span class="legend-item"><span class="cal-swatch loss"></span>Убыточный день</span>
+        <span class="legend-item"><span class="cal-swatch even"></span>Безубыток</span>
+        <span class="legend-item"><span class="cal-swatch today"></span>Сегодня</span>
+      </div>
+
+      <!-- Помесячная сетка с колонкой итогов по неделям -->
+      <div id="monthViewBox" class="scroll-x">
+        <div class="month-table-inner">
+          <div class="weekdays-row">
+            <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div><div>Неделя</div>
+          </div>
+          <div id="monthGridRows"></div>
+        </div>
+      </div>
+
+      <!-- Годовая сетка (12 мини-месяцев) -->
+      <div id="yearViewBox" class="year-grid hidden"></div>
+    </section>
+
+    <!-- 5. ЭКСПОРТ / ИМПОРТ ВНИЗУ СТРАНИЦЫ -->
+    <section class="footer-tools" aria-label="Резервное копирование">
+      <button id="exportJsonBtn" class="btn-tool">💾 Экспорт JSON</button>
+      <label class="btn-tool" style="cursor:pointer;">
+        <span>📥 Импорт JSON</span>
+        <input id="importJsonInput" type="file" accept=".json" class="hidden" />
+      </label>
+      <button id="exportCsvBtn" class="btn-tool">📄 Экспорт CSV</button>
+    </section>
+
+  </main>
+
+  <!-- ==================== BOTTOM SHEET: РЕДАКТИРОВАНИЕ ДНЯ ==================== -->
+  <div id="daySheet" class="sheet-backdrop">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div>
+          <h3 id="daySheetTitle" class="sheet-title">17 декабря 2026</h3>
+          <div class="kpi-sub">Отметьте результат торгового дня</div>
+        </div>
+        <button id="closeDaySheetBtn" class="sheet-close" aria-label="Закрыть">✕</button>
+      </div>
+
+      <div class="form-group">
+        <div class="form-label"><span>Статус дня</span></div>
+        <div class="status-row">
+          <button type="button" id="stWinBtn" class="status-btn win-btn">🟢 Прибыльный (+)</button>
+          <button type="button" id="stLossBtn" class="status-btn loss-btn">🔴 Убыточный (−)</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <div class="form-label">
+          <label for="dayAmountInput">Сумма PnL (необязательно)</label>
+          <span id="amountHint" class="kpi-sub">Можно отметить цветом без суммы</span>
+        </div>
+        <div class="input-box">
+          <input id="dayAmountInput" class="field-input mono" type="text" inputmode="decimal" placeholder="Напр. 45 или -20" />
+          <span id="dayCurrencySuffix" class="input-suffix mono">$</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <div class="form-label"><label for="dayNoteInput">Заметка по сделкам</label></div>
+        <textarea id="dayNoteInput" class="field-textarea" placeholder="Стратегия, пара, эмоции..."></textarea>
+      </div>
+
+      <div class="btn-row-2">
+        <button type="button" id="deleteDayBtn" class="btn-danger-outline">Очистить день</button>
+        <button type="button" id="saveDayBtn" class="btn-block-primary">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== BOTTOM SHEET: КАРТОЧКА "ПОДЕЛИТЬСЯ" ==================== -->
+  <div id="shareSheet" class="sheet-backdrop">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h3 class="sheet-title">📤 Карточка результата</h3>
+        <button id="closeShareSheetBtn" class="sheet-close" aria-label="Закрыть">✕</button>
+      </div>
+
+      <div class="share-preview-wrap">
+        <canvas id="shareCanvas" width="1080" height="1350"></canvas>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div style="font-size:13px;font-weight:700;">Скрыть суммы ($)</div>
+          <div class="kpi-sub">Показать только % ROI, винрейт и график</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="hideAmountsToggle" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="btn-row-2">
+        <button id="downloadPngBtn" class="btn-secondary">⬇ Скачать PNG</button>
+        <button id="nativeShareBtn" class="btn-block-primary" style="padding:12px;font-size:13px;">📤 Поделиться</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast"></div>
+
+  <!-- ==================== ЛОГИКА ПРИЛОЖЕНИЯ ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // Имя бота по умолчанию для водяного знака на карточке «Поделиться»
+      const DEFAULT_BOT_HANDLE = '@PnL3_bot';
+
+      // --- Безопасная инициализация Telegram WebApp SDK ---
+      const tg = (typeof window !== 'undefined' && window.Telegram && window.Telegram.WebApp)
+        ? window.Telegram.WebApp
+        : null;
+
+      const hasCloudStorage = Boolean(
+        tg &&
+        tg.CloudStorage &&
+        typeof tg.isVersionAtLeast === 'function' &&
+        tg.isVersionAtLeast('6.9')
+      );
+
+      const haptic = {
+        select() { try { tg?.HapticFeedback?.selectionChanged(); } catch (_) {} },
+        impact(style = 'light') { try { tg?.HapticFeedback?.impactOccurred(style); } catch (_) {} },
+        notify(type = 'success') { try { tg?.HapticFeedback?.notificationOccurred(type); } catch (_) {} }
+      };
+
+      // --- Ключи хранилища (совместимы с pnl_m_YYYY_MM и pnl_meta) ---
+      const META_KEY = 'pnl_meta';
+      const MONTH_PREFIX = 'pnl_m_';
+
+      const MONTHS_NOM = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+      const MONTHS_SHORT = ['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
+      const MONTHS_GEN = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+
+      // --- Состояние ---
+      const now = new Date();
+      let entries = {}; // { "YYYY-MM-DD": { status: "win"|"loss"|"even", amount: number|null, note: string } }
+      let meta = {
+        theme: (tg && tg.colorScheme === 'light') ? 'light' : 'dark',
+        initialDeposit: 0,
+        currency: '$',
+        botHandle: DEFAULT_BOT_HANDLE
+      };
+
+      let ui = {
+        year: now.getFullYear(),
+        month: now.getMonth(),
+        calView: 'month',     // 'month' | 'year'
+        chartType: 'line',    // 'line' | 'bar'
+        chartPeriod: 'year',  // 'year' | 'month' | '30d'
+        hideAmounts: false
+      };
+
+      let activeDateKey = null;
+      let modalStatus = null;
+      let chartPoints = [];
+      let hoveredIdx = -1;
+
+      // --- DOM ---
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        storageBadge: $('storageBadge'),
+        userGreet: $('userGreet'),
+        headerThemeBtn: $('headerThemeBtn'),
+        headerThemeIcon: $('headerThemeIcon'),
+        headerThemeText: $('headerThemeText'),
+        openShareBtn: $('openShareBtn'),
+
+        mainDepositInput: $('mainDepositInput'),
+        mainCurrencySelect: $('mainCurrencySelect'),
+        depositSavedHint: $('depositSavedHint'),
+        currentBalanceVal: $('currentBalanceVal'),
+        mainRoiPill: $('mainRoiPill'),
+
+        kpiRoiBadge: $('kpiRoiBadge'),
+        kpiTotalPnl: $('kpiTotalPnl'),
+        kpiMonthPnl: $('kpiMonthPnl'),
+        kpiWinLoss: $('kpiWinLoss'),
+        kpiWinrate: $('kpiWinrate'),
+        winbarW: $('winbarW'),
+        winbarL: $('winbarL'),
+        kpiDdPct: $('kpiDdPct'),
+        kpiDrawdown: $('kpiDrawdown'),
+        kpiStreak: $('kpiStreak'),
+        kpiBestDate: $('kpiBestDate'),
+        kpiBestVal: $('kpiBestVal'),
+
+        chartSummary: $('chartSummary'),
+        chartTypeGroup: $('chartTypeGroup'),
+        chartPeriodGroup: $('chartPeriodGroup'),
+        chartWrap: $('chartWrap'),
+        equityCanvas: $('equityCanvas'),
+        chartTooltip: $('chartTooltip'),
+
+        calPrevBtn: $('calPrevBtn'),
+        calNextBtn: $('calNextBtn'),
+        calTitle: $('calTitle'),
+        calViewGroup: $('calViewGroup'),
+        monthViewBox: $('monthViewBox'),
+        monthGridRows: $('monthGridRows'),
+        yearViewBox: $('yearViewBox'),
+
+        exportJsonBtn: $('exportJsonBtn'),
+        importJsonInput: $('importJsonInput'),
+        exportCsvBtn: $('exportCsvBtn'),
+
+        daySheet: $('daySheet'),
+        daySheetTitle: $('daySheetTitle'),
+        closeDaySheetBtn: $('closeDaySheetBtn'),
+        stWinBtn: $('stWinBtn'),
+        stLossBtn: $('stLossBtn'),
+        dayAmountInput: $('dayAmountInput'),
+        amountHint: $('amountHint'),
+        dayCurrencySuffix: $('dayCurrencySuffix'),
+        dayNoteInput: $('dayNoteInput'),
+        deleteDayBtn: $('deleteDayBtn'),
+        saveDayBtn: $('saveDayBtn'),
+
+        shareSheet: $('shareSheet'),
+        closeShareSheetBtn: $('closeShareSheetBtn'),
+        shareCanvas: $('shareCanvas'),
+        hideAmountsToggle: $('hideAmountsToggle'),
+        downloadPngBtn: $('downloadPngBtn'),
+        nativeShareBtn: $('nativeShareBtn'),
+
+        toast: $('toast')
+      };
+
+      // ==================== ХРАНЕНИЕ (CLOUDSTORAGE + LOCALSTORAGE) ====================
+      function cloudGetKeys() {
+        return new Promise((resolve) => {
+          if (!hasCloudStorage) return resolve([]);
+          tg.CloudStorage.getKeys((err, keys) => resolve(err ? [] : (keys || [])));
+        });
+      }
+
+      function cloudGetItems(keys) {
+        return new Promise((resolve) => {
+          if (!hasCloudStorage || !keys.length) return resolve({});
+          tg.CloudStorage.getItems(keys, (err, values) => resolve(err ? {} : (values || {})));
+        });
+      }
+
+      function cloudSetItem(key, value) {
+        try { localStorage.setItem(key, value); } catch (_) {}
+        if (!hasCloudStorage) return;
+        tg.CloudStorage.setItem(key, value, () => {});
+      }
+
+      function cloudRemoveItems(keys) {
+        keys.forEach((k) => { try { localStorage.removeItem(k); } catch (_) {} });
+        if (!hasCloudStorage || !keys.length) return;
+        tg.CloudStorage.removeItems(keys, () => {});
+      }
+
+      function getShardKey(y, mIdx) {
+        return `${MONTH_PREFIX}${y}_${pad2(mIdx + 1)}`;
+      }
+
+      function saveMeta() {
+        const payload = {
+          theme: meta.theme,
+          initialDeposit: meta.initialDeposit,
+          deposit: meta.initialDeposit,
+          currency: meta.currency,
+          botHandle: meta.botHandle
+        };
+        cloudSetItem(META_KEY, JSON.stringify(payload));
+      }
+
+      function saveMonthShard(y, mIdx) {
+        const key = getShardKey(y, mIdx);
+        const prefix = `${y}-${pad2(mIdx + 1)}-`;
+        const obj = {};
+        let count = 0;
+
+        for (const k of Object.keys(entries)) {
+          if (k.startsWith(prefix) && entries[k] && entries[k].status) {
+            obj[k.slice(8, 10)] = entries[k];
+            count++;
+          }
+        }
+
+        if (count === 0) cloudRemoveItems([key]);
+        else cloudSetItem(key, JSON.stringify(obj));
+      }
+
+      function saveAllShards() {
+        const set = new Set();
+        for (const k of Object.keys(entries)) {
+          const [y, m] = k.split('-').map(Number);
+          if (y && m) set.add(`${y}_${m - 1}`);
+        }
+        set.forEach((ym) => {
+          const [y, m] = ym.split('_').map(Number);
+          saveMonthShard(y, m);
+        });
+      }
+
+      function normalizeEntry(item) {
+        if (!item) return null;
+        let status = item.status;
+        if (status === 'profit' || item.sign === '+') status = 'win';
+        else if (status === 'loss' || item.sign === '-') status = 'loss';
+        else if (status === 'even' || item.sign === '0') status = 'even';
+
+        let amount = item.amount !== undefined ? item.amount : item.pnl;
+        if (amount !== null && amount !== undefined && amount !== '') {
+          const num = Number(amount);
+          amount = isNaN(num) ? null : num;
+        } else {
+          amount = null;
+        }
+
+        if (!status && amount !== null) {
+          status = amount > 0 ? 'win' : amount < 0 ? 'loss' : 'even';
+        }
+        if (!status) return null;
+
+        return { status, amount, note: item.note || '' };
+      }
+
+      function parseStorageMap(map) {
+        if (map[META_KEY]) {
+          try {
+            const parsed = JSON.parse(map[META_KEY]);
+            if (parsed.theme === 'dark' || parsed.theme === 'light') meta.theme = parsed.theme;
+            if (parsed.currency) meta.currency = parsed.currency;
+            if (parsed.botHandle) meta.botHandle = parsed.botHandle;
+            const dep = parsed.initialDeposit !== undefined ? parsed.initialDeposit : parsed.deposit;
+            if (dep !== undefined && !isNaN(Number(dep))) meta.initialDeposit = Math.max(0, Number(dep));
+          } catch (_) {}
+        }
+
+        for (const key of Object.keys(map)) {
+          if (!key.startsWith(MONTH_PREFIX) || !map[key]) continue;
+          const parts = key.slice(MONTH_PREFIX.length).split('_');
+          if (parts.length !== 2) continue;
+          const [yyyy, mm] = parts;
+          try {
+            const obj = JSON.parse(map[key]);
+            for (const dd of Object.keys(obj)) {
+              const norm = normalizeEntry(obj[dd]);
+              if (norm) entries[`${yyyy}-${mm}-${dd}`] = norm;
+            }
+          } catch (_) {}
+        }
+      }
+
+      async function loadAllData() {
+        const localMap = {};
+        try {
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k === META_KEY || (k && k.startsWith(MONTH_PREFIX))) {
+              localMap[k] = localStorage.getItem(k);
+            }
+          }
+        } catch (_) {}
+        parseStorageMap(localMap);
+
+        if (hasCloudStorage) {
+          els.storageBadge.textContent = 'Telegram Cloud';
+          els.storageBadge.classList.add('cloud');
+          const keys = await cloudGetKeys();
+          const relevant = keys.filter((k) => k === META_KEY || k.startsWith(MONTH_PREFIX));
+          if (relevant.length > 0) {
+            const cloudMap = await cloudGetItems(relevant);
+            entries = {};
+            parseStorageMap(cloudMap);
+            for (const k of Object.keys(cloudMap)) {
+              try { localStorage.setItem(k, cloudMap[k]); } catch (_) {}
+            }
+          }
+        } else {
+          els.storageBadge.textContent = 'Локально';
+          els.storageBadge.classList.remove('cloud');
+        }
+      }
+
+      // ==================== УТИЛИТЫ ДАТ И ФОРМАТИРОВАНИЯ ====================
+      function pad2(n) { return String(n).padStart(2, '0'); }
+      function dateKey(y, m, d) { return `${y}-${pad2(m + 1)}-${pad2(d)}`; }
+      function dateToKey(dt) { return dateKey(dt.getFullYear(), dt.getMonth(), dt.getDate()); }
+      function getTodayKey() { return dateToKey(new Date()); }
+      function getDaysInMonth(y, m) { return new Date(y, m + 1, 0).getDate(); }
+      function getMonDay(y, m, d) { return (new Date(y, m, d).getDay() + 6) % 7; }
+
+      function formatDateReadable(k) {
+        const [y, m, d] = k.split('-').map(Number);
+        return `${d} ${MONTHS_GEN[m - 1]} ${y}`;
+      }
+
+      function formatShortDate(k) {
+        const [, m, d] = k.split('-').map(Number);
+        return `${pad2(d)}.${pad2(m)}`;
+      }
+
+      function formatMoney(val, showPlus = true) {
+        if (val === null || val === undefined || isNaN(val)) return '—';
+        const abs = Math.abs(val);
+        const num = new Intl.NumberFormat('ru-RU', {
+          minimumFractionDigits: abs % 1 === 0 ? 0 : 2,
+          maximumFractionDigits: 2
+        }).format(abs);
+        const sign = val > 0 ? (showPlus ? '+' : '') : val < 0 ? '−' : '';
+        const c = meta.currency;
+        return (c === '$' || c === '€') ? `${sign}${c}${num}` : `${sign}${num} ${c}`;
+      }
+
+      function formatCompact(val) {
+        if (val === null || val === undefined || isNaN(val)) return '';
+        const abs = Math.abs(val);
+        const sign = val > 0 ? '+' : val < 0 ? '−' : '';
+        let s;
+        if (abs >= 1e6) s = (abs / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+        else if (abs >= 1e4) s = (abs / 1e3).toFixed(1).replace(/\.0$/, '') + 'k';
+        else s = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(abs);
+        const c = meta.currency === 'USDT' ? '' : meta.currency;
+        return (c === '$' || c === '€') ? `${sign}${c}${s}` : `${sign}${s}`;
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2200);
+      }
+
+      let depHintTimer = null;
+      function flashDepositSaved() {
+        els.depositSavedHint.classList.add('visible');
+        clearTimeout(depHintTimer);
+        depHintTimer = setTimeout(() => els.depositSavedHint.classList.remove('visible'), 1500);
+      }
+
+      // ==================== ТЕМА И TELEGRAM BACKBUTTON ====================
+      function applyTheme() {
+        document.documentElement.setAttribute('data-theme', meta.theme);
+        if (meta.theme === 'dark') {
+          els.headerThemeIcon.textContent = '🌙';
+          els.headerThemeText.textContent = 'Тёмная';
+        } else {
+          els.headerThemeIcon.textContent = '☀️';
+          els.headerThemeText.textContent = 'Светлая';
+        }
+
+        if (tg) {
+          try {
+            tg.setBackgroundColor(meta.theme === 'dark' ? '#0b0f17' : '#eef2f6');
+            tg.setHeaderColor(meta.theme === 'dark' ? '#121824' : '#ffffff');
+          } catch (_) {}
+        }
+      }
+
+      function isAnySheetOpen() {
+        return els.daySheet.classList.contains('open') || els.shareSheet.classList.contains('open');
+      }
+
+      function syncBackButton() {
+        if (!tg || !tg.BackButton) return;
+        if (isAnySheetOpen()) tg.BackButton.show();
+        else tg.BackButton.hide();
+      }
+
+      function closeAllSheets() {
+        els.daySheet.classList.remove('open');
+        els.shareSheet.classList.remove('open');
+        activeDateKey = null;
+        syncBackButton();
+      }
+
+      // ==================== СТАТИСТИКА ДАШБОРДА ====================
+      function computeAllStats() {
+        const keys = Object.keys(entries).filter((k) => entries[k] && entries[k].status).sort();
+        const monthPrefix = `${ui.year}-${pad2(ui.month + 1)}-`;
+        const dep = Number(meta.initialDeposit) || 0;
+
+        let totalPnl = 0, monthPnl = 0;
+        let wins = 0, losses = 0, withAmt = 0;
+        let equity = dep, peak = dep, maxDD = 0, maxDDPct = 0;
+        let best = null, worst = null;
+        let curStreakType = null, curStreak = 0, bestWinStreak = 0, tmpWin = 0;
+
+        for (const k of keys) {
+          const e = entries[k];
+          if (e.status === 'win') {
+            wins++;
+            tmpWin++;
+            if (tmpWin > bestWinStreak) bestWinStreak = tmpWin;
+          } else if (e.status === 'loss') {
+            losses++;
+            tmpWin = 0;
+          }
+
+          if (e.status === 'win' || e.status === 'loss') {
+            if (e.status === curStreakType) curStreak++;
+            else { curStreakType = e.status; curStreak = 1; }
+          }
+
+          if (e.amount !== null && !isNaN(e.amount)) {
+            const a = Number(e.amount);
+            totalPnl += a;
+            if (k.startsWith(monthPrefix)) monthPnl += a;
+            withAmt++;
+            equity += a;
+            if (equity > peak) peak = equity;
+            const dd = peak - equity;
+            if (dd > maxDD) {
+              maxDD = dd;
+              maxDDPct = peak > 0 ? (dd / peak) * 100 : 0;
+            }
+            if (a > 0 && (!best || a > best.amount)) best = { key: k, amount: a };
+            if (a < 0 && (!worst || a < worst.amount)) worst = { key: k, amount: a };
+          }
+        }
+
+        const marked = wins + losses;
+        const winrate = marked > 0 ? (wins / marked) * 100 : null;
+        return {
+          totalPnl, monthPnl, wins, losses, marked, withAmt, winrate,
+          currentBalance: dep + totalPnl,
+          maxDD, maxDDPct, best, worst, curStreakType, curStreak, bestWinStreak
+        };
+      }
+
+      function renderDashboard() {
+        const s = computeAllStats();
+        const dep = Number(meta.initialDeposit) || 0;
+
+        // Текущий баланс и ROI %
+        if (dep > 0) {
+          const roi = (s.totalPnl / dep) * 100;
+          els.currentBalanceVal.textContent = formatMoney(s.currentBalance, false);
+          els.currentBalanceVal.className = 'balance-val mono ' + (s.totalPnl > 0 ? 'win-text' : s.totalPnl < 0 ? 'loss-text' : '');
+          els.mainRoiPill.textContent = `${roi > 0 ? '+' : ''}${roi.toFixed(1)}%`;
+          els.mainRoiPill.className = 'roi-pill mono ' + (roi > 0 ? 'win' : roi < 0 ? 'loss' : '');
+        } else {
+          els.currentBalanceVal.textContent = formatMoney(s.totalPnl, s.totalPnl !== 0);
+          els.currentBalanceVal.className = 'balance-val mono ' + (s.totalPnl > 0 ? 'win-text' : s.totalPnl < 0 ? 'loss-text' : 'muted-text');
+          els.mainRoiPill.textContent = 'Депозит не задан';
+          els.mainRoiPill.className = 'roi-pill';
+        }
+
+        // Общий и месячный PnL
+        els.kpiTotalPnl.textContent = s.withAmt > 0 ? formatMoney(s.totalPnl) : formatMoney(0, false);
+        els.kpiTotalPnl.className = 'kpi-val mono ' + (s.totalPnl > 0 ? 'win-text' : s.totalPnl < 0 ? 'loss-text' : 'muted-text');
+        els.kpiMonthPnl.textContent = `${MONTHS_SHORT[ui.month]} ${ui.year}: ${formatMoney(s.monthPnl)}`;
+
+        if (dep > 0 && s.withAmt > 0) {
+          const roi = (s.totalPnl / dep) * 100;
+          els.kpiRoiBadge.textContent = `${roi > 0 ? '+' : ''}${roi.toFixed(1)}%`;
+          els.kpiRoiBadge.className = 'kpi-badge mono ' + (roi > 0 ? 'win' : roi < 0 ? 'loss' : '');
+        } else {
+          els.kpiRoiBadge.className = 'kpi-badge hidden';
+        }
+
+        // Винрейт
+        els.kpiWinLoss.innerHTML = `<span class="win-text">${s.wins}+</span> / <span class="loss-text">${s.losses}−</span>`;
+        if (s.winrate !== null) {
+          els.kpiWinrate.textContent = `${s.winrate.toFixed(1).replace(/\.0$/, '')}%`;
+          els.winbarW.style.width = `${s.winrate}%`;
+          els.winbarL.style.width = `${100 - s.winrate}%`;
+        } else {
+          els.kpiWinrate.textContent = '—';
+          els.winbarW.style.width = '0%';
+          els.winbarL.style.width = '0%';
+        }
+
+        // Просадка
+        els.kpiDrawdown.textContent = s.withAmt > 0 ? (s.maxDD > 0 ? formatMoney(-s.maxDD) : formatMoney(0, false)) : '—';
+        if (s.maxDDPct > 0) {
+          els.kpiDdPct.textContent = `−${s.maxDDPct.toFixed(1)}%`;
+          els.kpiDdPct.className = 'kpi-badge loss mono';
+        } else {
+          els.kpiDdPct.className = 'kpi-badge hidden';
+        }
+
+        // Серия и лучший день
+        if (s.curStreak > 0) {
+          els.kpiStreak.textContent = `${s.curStreak} дн.`;
+          els.kpiStreak.className = 'kpi-val mono ' + (s.curStreakType === 'win' ? 'win-text' : 'loss-text');
+        } else {
+          els.kpiStreak.textContent = '0 дн.';
+          els.kpiStreak.className = 'kpi-val mono muted-text';
+        }
+        els.kpiBestDate.textContent = s.best ? formatShortDate(s.best.key) : '—';
+        els.kpiBestVal.textContent = s.best ? `Лучший: ${formatMoney(s.best.amount)}` : 'Лучший: —';
+      }
+
+      // ==================== ГРАФИК ДИНАМИКИ РОСТА (КАЛЕНДАРНАЯ ШКАЛА) ====================
+      function getBalanceBeforeDate(startKey) {
+        let bal = Number(meta.initialDeposit) || 0;
+        for (const k of Object.keys(entries)) {
+          if (k < startKey && entries[k] && entries[k].amount !== null && !isNaN(entries[k].amount)) {
+            bal += Number(entries[k].amount);
+          }
+        }
+        return bal;
+      }
+
+      /**
+       * Строит реальную календарную шкалу для выбранного периода:
+       * - 'year'  : 1 янв .. 31 дек выбранного года (кривая до сегодня в текущем году или до конца года)
+       * - 'month' : 1 .. последний день выбранного месяца
+       * - '30d'   : сегодня - 29 дней .. сегодня (ровно 30 календарных дней)
+       */
+      function buildCalendarChartData() {
+        const today = new Date();
+        const todayStr = dateToKey(today);
+        let startDate, endDate, curveEndKey, periodLabel;
+
+        if (ui.chartPeriod === 'year') {
+          startDate = new Date(ui.year, 0, 1);
+          endDate = new Date(ui.year, 11, 31);
+          periodLabel = `${ui.year} год`;
+
+          // Если выбран текущий год — кривая идёт до сегодняшнего дня (или последней записи в году)
+          const yearKeys = Object.keys(entries).filter((k) => k.startsWith(`${ui.year}-`)).sort();
+          const lastRecorded = yearKeys.length ? yearKeys[yearKeys.length - 1] : null;
+          if (ui.year === today.getFullYear()) {
+            curveEndKey = (lastRecorded && lastRecorded > todayStr) ? lastRecorded : todayStr;
+          } else {
+            curveEndKey = dateToKey(endDate);
+          }
+        } else if (ui.chartPeriod === 'month') {
+          const daysInM = getDaysInMonth(ui.year, ui.month);
+          startDate = new Date(ui.year, ui.month, 1);
+          endDate = new Date(ui.year, ui.month, daysInM);
+          periodLabel = `${MONTHS_NOM[ui.month]} ${ui.year}`;
+          curveEndKey = dateToKey(endDate);
+        } else {
+          // 30d: ровно последние 30 календарных дней от сегодняшнего дня
+          endDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+          startDate = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate() - 29);
+          periodLabel = 'Последние 30 дней';
+          curveEndKey = dateToKey(endDate);
+        }
+
+        const startKey = dateToKey(startDate);
+        const startBalance = getBalanceBeforeDate(startKey);
+
+        // Генерируем все календарные дни периода
+        const days = [];
+        let cur = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+        let runningBalance = startBalance;
+        let periodPnl = 0;
+        let tradingDays = 0;
+
+        while (cur <= endDate) {
+          const k = dateToKey(cur);
+          const e = entries[k] || null;
+          const hasTrade = Boolean(e && e.status);
+          let daily = 0;
+          if (hasTrade) {
+            tradingDays++;
+            if (e.amount !== null && !isNaN(e.amount)) {
+              daily = Number(e.amount);
+            } else if (e.status === 'win') {
+              daily = 1;
+            } else if (e.status === 'loss') {
+              daily = -1;
+            }
+            runningBalance += daily;
+            periodPnl += daily;
+          }
+
+          days.push({
+            key: k,
+            dayNum: cur.getDate(),
+            monthIdx: cur.getMonth(),
+            hasTrade,
+            status: hasTrade ? e.status : null,
+            hasExactAmount: Boolean(hasTrade && e.amount !== null && !isNaN(e.amount)),
+            daily,
+            balance: runningBalance,
+            inCurve: k <= curveEndKey
+          });
+
+          cur = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + 1);
+        }
+
+        return { days, startBalance, periodPnl, tradingDays, periodLabel };
+      }
+
+      function drawEquityChart() {
+        const canvas = els.equityCanvas;
+        const rect = els.chartWrap.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+
+        const W = rect.width;
+        const H = rect.height;
+        ctx.clearRect(0, 0, W, H);
+
+        const data = buildCalendarChartData();
+        const { days, startBalance, periodPnl, tradingDays, periodLabel } = data;
+        const isDark = meta.theme === 'dark';
+
+        // Обновляем динамическую сводку в шапке графика
+        const pnlCls = periodPnl > 0 ? 'win-text' : periodPnl < 0 ? 'loss-text' : 'muted-text';
+        els.chartSummary.innerHTML = `${periodLabel}: <span class="${pnlCls}">${formatMoney(periodPnl)}</span> • ${tradingDays} торг. дн.`;
+
+        const pad = { top: 20, right: 16, bottom: 28, left: 54 };
+        const plotW = W - pad.left - pad.right;
+        const plotH = H - pad.top - pad.bottom;
+
+        // Определяем диапазон оси Y
+        const baseVal = ui.chartType === 'line' ? startBalance : 0;
+        const yValues = ui.chartType === 'line'
+          ? [startBalance, ...days.filter((d) => d.inCurve).map((d) => d.balance)]
+          : [0, ...days.map((d) => d.daily)];
+
+        let minV = Math.min(...yValues);
+        let maxV = Math.max(...yValues);
+        if (Math.abs(maxV - minV) < 1e-6) {
+          minV -= 10;
+          maxV += 10;
+        } else {
+          const sp = maxV - minV;
+          minV -= sp * 0.15;
+          maxV += sp * 0.15;
+        }
+
+        const yFor = (v) => pad.top + ((maxV - v) / (maxV - minV)) * plotH;
+        const baseY = yFor(baseVal);
+        const n = days.length;
+        const xFor = (i) => (n <= 1 ? pad.left + plotW / 2 : pad.left + (i / (n - 1)) * plotW);
+
+        // Сетка и подписи оси Y
+        ctx.font = '10px ui-monospace, SFMono-Regular, monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let i = 0; i <= 4; i++) {
+          const v = minV + ((maxV - minV) * i) / 4;
+          const y = yFor(v);
+          ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.08)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(W - pad.right, y);
+          ctx.stroke();
+
+          ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+          ctx.fillText(formatCompact(v) || '0', pad.left - 7, y);
+        }
+
+        // Горизонтальная пунктирная базовая линия (стартовый баланс периода или 0)
+        ctx.save();
+        ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.5)' : 'rgba(71,85,105,0.5)';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, baseY);
+        ctx.lineTo(W - pad.right, baseY);
+        ctx.stroke();
+        ctx.restore();
+
+        // Формируем точки для интерактивности
+        chartPoints = days.map((d, i) => ({
+          ...d,
+          x: xFor(i),
+          y: yFor(ui.chartType === 'line' ? d.balance : d.daily)
+        }));
+
+        if (ui.chartType === 'line') {
+          const curvePts = chartPoints.filter((p) => p.inCurve);
+          if (curvePts.length > 0) {
+            // Зелёная градиентная заливка выше базовой линии
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(pad.left, pad.top, plotW, Math.max(0, baseY - pad.top));
+            ctx.clip();
+            const gGrad = ctx.createLinearGradient(0, pad.top, 0, baseY);
+            gGrad.addColorStop(0, 'rgba(34, 197, 94, 0.36)');
+            gGrad.addColorStop(1, 'rgba(34, 197, 94, 0.02)');
+            ctx.fillStyle = gGrad;
+            ctx.beginPath();
+            ctx.moveTo(curvePts[0].x, baseY);
+            curvePts.forEach((p) => ctx.lineTo(p.x, p.y));
+            ctx.lineTo(curvePts[curvePts.length - 1].x, baseY);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+
+            // Красная градиентная заливка ниже базовой линии
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(pad.left, baseY, plotW, Math.max(0, H - pad.bottom - baseY));
+            ctx.clip();
+            const rGrad = ctx.createLinearGradient(0, baseY, 0, H - pad.bottom);
+            rGrad.addColorStop(0, 'rgba(239, 68, 68, 0.02)');
+            rGrad.addColorStop(1, 'rgba(239, 68, 68, 0.36)');
+            ctx.fillStyle = rGrad;
+            ctx.beginPath();
+            ctx.moveTo(curvePts[0].x, baseY);
+            curvePts.forEach((p) => ctx.lineTo(p.x, p.y));
+            ctx.lineTo(curvePts[curvePts.length - 1].x, baseY);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+
+            // Рисуем сегменты линии: рост — зелёный, падение — красный, ровно — нейтральный
+            ctx.lineWidth = 2.4;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            for (let i = 1; i < curvePts.length; i++) {
+              const prev = curvePts[i - 1];
+              const curr = curvePts[i];
+              ctx.beginPath();
+              ctx.moveTo(prev.x, prev.y);
+              ctx.lineTo(curr.x, curr.y);
+              if (curr.balance > prev.balance) ctx.strokeStyle = '#22c55e';
+              else if (curr.balance < prev.balance) ctx.strokeStyle = '#ef4444';
+              else ctx.strokeStyle = curr.balance >= startBalance ? '#22c55e' : '#ef4444';
+              ctx.stroke();
+            }
+
+            // Яркие точки для каждого торгового дня (зелёная — прибыль, красная — убыток)
+            curvePts.forEach((pt, idx) => {
+              if (!pt.hasTrade) return;
+              const isHov = idx === hoveredIdx;
+              const radius = isHov ? 6 : (ui.chartPeriod === 'year' ? 3.8 : 4.5);
+              ctx.beginPath();
+              ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
+              ctx.fillStyle = pt.status === 'win' ? '#22c55e' : pt.status === 'loss' ? '#ef4444' : '#94a3b8';
+              ctx.fill();
+              ctx.strokeStyle = isDark ? '#0e1420' : '#ffffff';
+              ctx.lineWidth = isHov ? 2.2 : 1.5;
+              ctx.stroke();
+            });
+          }
+        } else {
+          // Режим «По дням»: зелёные столбцы вверх, красные столбцы вниз
+          const slotW = plotW / Math.max(1, n);
+          const barW = Math.max(2.5, Math.min(18, slotW * 0.72));
+          chartPoints.forEach((pt, idx) => {
+            if (!pt.hasTrade) return;
+            const topY = Math.min(pt.y, baseY);
+            const barH = Math.max(3, Math.abs(pt.y - baseY));
+            const isHov = idx === hoveredIdx;
+            if (pt.status === 'win') ctx.fillStyle = isHov ? '#4ade80' : '#22c55e';
+            else if (pt.status === 'loss') ctx.fillStyle = isHov ? '#f87171' : '#ef4444';
+            else ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(pt.x - barW / 2, topY, barW, barH);
+          });
+        }
+
+        // Вертикальный курсор при наведении/касании
+        if (hoveredIdx >= 0 && chartPoints[hoveredIdx]) {
+          const pt = chartPoints[hoveredIdx];
+          ctx.save();
+          ctx.strokeStyle = isDark ? 'rgba(241,245,249,0.4)' : 'rgba(15,23,42,0.3)';
+          ctx.setLineDash([3, 3]);
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(pt.x, pad.top);
+          ctx.lineTo(pt.x, H - pad.bottom);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Подписи календарной оси X в зависимости от выбранного периода
+        ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+        ctx.font = '10px ui-monospace, SFMono-Regular, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+
+        if (ui.chartPeriod === 'year') {
+          // 12 месяцев (на узких экранах через один: Янв, Мар, Май, Июл, Сен, Ноя)
+          const stepM = plotW < 360 ? 2 : 1;
+          for (let m = 0; m < 12; m += stepM) {
+            const firstIdx = days.findIndex((d) => d.monthIdx === m && d.dayNum === 1);
+            if (firstIdx >= 0) {
+              ctx.fillText(MONTHS_SHORT[m], xFor(firstIdx), H - pad.bottom + 8);
+            }
+          }
+        } else if (ui.chartPeriod === 'month') {
+          // 1, 5, 10, 15, 20, 25, последний день
+          const lastDay = days.length;
+          const marks = [1, 5, 10, 15, 20, 25, lastDay];
+          const uniqueMarks = [...new Set(marks)].filter((d) => d <= lastDay);
+          uniqueMarks.forEach((dNum) => {
+            const idx = dNum - 1;
+            ctx.fillText(String(dNum), xFor(idx), H - pad.bottom + 8);
+          });
+        } else {
+          // 30 дн.: даты формата ДД.ММ
+          const stepD = plotW < 360 ? 7 : 5;
+          for (let i = 0; i < n; i += stepD) {
+            ctx.fillText(formatShortDate(days[i].key), xFor(i), H - pad.bottom + 8);
+          }
+          if ((n - 1) % stepD !== 0) {
+            ctx.fillText(formatShortDate(days[n - 1].key), xFor(n - 1), H - pad.bottom + 8);
+          }
+        }
+      }
+
+      // Интерактивная подсказка графика (без preventDefault, чтобы не мешать прокрутке!)
+      let hideTipTimer = null;
+      function showChartTooltipAt(clientX, autoHide = false) {
+        if (!chartPoints.length) return;
+        const rect = els.equityCanvas.getBoundingClientRect();
+        const x = clientX - rect.left;
+
+        let nearestIdx = 0;
+        let minDist = Infinity;
+        for (let i = 0; i < chartPoints.length; i++) {
+          const d = Math.abs(chartPoints[i].x - x);
+          if (d < minDist) { minDist = d; nearestIdx = i; }
+        }
+
+        if (hoveredIdx !== nearestIdx) {
+          hoveredIdx = nearestIdx;
+          drawEquityChart();
+        }
+
+        const pt = chartPoints[nearestIdx];
+        let badgeHtml = '<span class="muted-text">Без сделок</span>';
+        let pnlHtml = '';
+        if (pt.hasTrade) {
+          if (pt.status === 'win') {
+            badgeHtml = '<span class="win-text">🟢 Прибыльный день</span>';
+            pnlHtml = `<br/>День: <span class="win-text">${pt.hasExactAmount ? formatMoney(pt.daily) : '+ (без суммы)'}</span>`;
+          } else if (pt.status === 'loss') {
+            badgeHtml = '<span class="loss-text">🔴 Убыточный день</span>';
+            pnlHtml = `<br/>День: <span class="loss-text">${pt.hasExactAmount ? formatMoney(pt.daily) : '− (без суммы)'}</span>`;
+          } else {
+            badgeHtml = '<span class="muted-text">⚪ Безубыток</span>';
+            pnlHtml = `<br/>День: <span>0</span>`;
+          }
+        }
+
+        els.chartTooltip.innerHTML = `<strong>${formatDateReadable(pt.key)}</strong> · ${badgeHtml}${pnlHtml}<br/>Баланс: <strong>${formatMoney(pt.balance, false)}</strong>`;
+        els.chartTooltip.style.display = 'block';
+
+        clearTimeout(hideTipTimer);
+        if (autoHide) {
+          hideTipTimer = setTimeout(clearChartHover, 2600);
+        }
+      }
+
+      function clearChartHover() {
+        if (hoveredIdx !== -1) {
+          hoveredIdx = -1;
+          drawEquityChart();
+        }
+        els.chartTooltip.style.display = 'none';
+      }
+
+      // ==================== КАЛЕНДАРЬ ====================
+      function getDayColorClass(e) {
+        if (!e || !e.status) return '';
+        if (e.status === 'win') return 'day-win';
+        if (e.status === 'loss') return 'day-loss';
+        return 'day-even';
+      }
+
+      function renderCalendar() {
+        const todayKey = getTodayKey();
+
+        if (ui.calView === 'month') {
+          els.monthViewBox.classList.remove('hidden');
+          els.yearViewBox.classList.add('hidden');
+          els.calTitle.textContent = `${MONTHS_NOM[ui.month]} ${ui.year}`;
+
+          const daysInM = getDaysInMonth(ui.year, ui.month);
+          const firstW = getMonDay(ui.year, ui.month, 1);
+          const totalSlots = Math.ceil((firstW + daysInM) / 7) * 7;
+
+          els.monthGridRows.innerHTML = '';
+
+          for (let rowStart = 0; rowStart < totalSlots; rowStart += 7) {
+            const rowEl = document.createElement('div');
+            rowEl.className = 'month-week-row';
+
+            let wPnl = 0, wHasAmt = false, wWins = 0, wLosses = 0;
+
+            for (let col = 0; col < 7; col++) {
+              const dNum = rowStart + col - firstW + 1;
+              if (dNum < 1 || dNum > daysInM) {
+                const emp = document.createElement('div');
+                emp.className = 'day-tile empty';
+                rowEl.appendChild(emp);
+                continue;
+              }
+
+              const k = dateKey(ui.year, ui.month, dNum);
+              const e = entries[k];
+              if (e && e.status) {
+                if (e.status === 'win') wWins++;
+                else if (e.status === 'loss') wLosses++;
+                if (e.amount !== null && !isNaN(e.amount)) {
+                  wPnl += Number(e.amount);
+                  wHasAmt = true;
+                }
+              }
+
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = `day-tile ${getDayColorClass(e)} ${k === todayKey ? 'today' : ''}`;
+
+              let valStr = '';
+              let dotHtml = '';
+              if (e && e.status) {
+                dotHtml = `<span class="status-dot ${e.status}"></span>`;
+                if (e.amount !== null && !isNaN(e.amount)) {
+                  valStr = e.amount === 0 ? '0' : formatCompact(e.amount);
+                } else {
+                  valStr = e.status === 'win' ? '+' : e.status === 'loss' ? '−' : '0';
+                }
+              }
+
+              btn.innerHTML = `
+                <div class="day-top-row">
+                  <span class="day-num mono">${dNum}</span>
+                  <span class="day-indicators">
+                    ${dotHtml}
+                    ${e && e.note && e.note.trim() ? '<span class="note-dot"></span>' : ''}
+                  </span>
+                </div>
+                <span class="day-val mono">${valStr}</span>
+              `;
+              btn.addEventListener('click', () => {
+                haptic.impact('light');
+                openDaySheet(k);
+              });
+              rowEl.appendChild(btn);
+            }
+
+            // Колонка итогов за неделю
+            const weekCell = document.createElement('div');
+            const wCls = wHasAmt ? (wPnl > 0 ? 'win' : wPnl < 0 ? 'loss' : '') : '';
+            weekCell.className = `week-total-cell mono ${wCls}`;
+            weekCell.innerHTML = `
+              <div style="font-size:11px;font-weight:800;" class="${wPnl > 0 ? 'win-text' : wPnl < 0 ? 'loss-text' : 'muted-text'}">
+                ${wHasAmt ? formatCompact(wPnl) : '—'}
+              </div>
+              <div style="font-size:9px;color:var(--text-muted);">
+                ${(wWins || wLosses) ? `<span class="win-text">${wWins}+</span>/<span class="loss-text">${wLosses}−</span>` : '0 дн.'}
+              </div>
+            `;
+            rowEl.appendChild(weekCell);
+            els.monthGridRows.appendChild(rowEl);
+          }
+        } else {
+          // Годовой вид (12 мини-месяцев со сплошными яркими зелёными и красными квадратами)
+          els.monthViewBox.classList.add('hidden');
+          els.yearViewBox.classList.remove('hidden');
+          els.calTitle.textContent = `${ui.year} год`;
+          els.yearViewBox.innerHTML = '';
+
+          for (let m = 0; m < 12; m++) {
+            const daysInM = getDaysInMonth(ui.year, m);
+            const firstW = getMonDay(ui.year, m, 1);
+            let mPnl = 0, hasAmt = false;
+            for (let d = 1; d <= daysInM; d++) {
+              const e = entries[dateKey(ui.year, m, d)];
+              if (e && e.amount !== null && !isNaN(e.amount)) { mPnl += Number(e.amount); hasAmt = true; }
+            }
+
+            const card = document.createElement('div');
+            card.className = `mini-month ${m === ui.month ? 'current' : ''}`;
+
+            const head = document.createElement('div');
+            head.className = 'mini-month-head';
+
+            const mBtn = document.createElement('button');
+            mBtn.type = 'button';
+            mBtn.className = 'mini-month-btn';
+            mBtn.textContent = MONTHS_NOM[m];
+            mBtn.addEventListener('click', () => {
+              haptic.select();
+              ui.month = m;
+              ui.calView = 'month';
+              syncPillsUI();
+              renderAll();
+            });
+
+            const mSum = document.createElement('span');
+            mSum.className = `mono ${mPnl > 0 ? 'win-text' : mPnl < 0 ? 'loss-text' : 'muted-text'}`;
+            mSum.style.fontSize = '11px';
+            mSum.style.fontWeight = '800';
+            mSum.textContent = hasAmt ? formatCompact(mPnl) : '';
+
+            head.appendChild(mBtn);
+            head.appendChild(mSum);
+            card.appendChild(head);
+
+            const grid = document.createElement('div');
+            grid.className = 'mini-days';
+            for (let i = 0; i < firstW; i++) grid.appendChild(document.createElement('div'));
+            for (let d = 1; d <= daysInM; d++) {
+              const k = dateKey(ui.year, m, d);
+              const e = entries[k];
+              const dBtn = document.createElement('button');
+              dBtn.type = 'button';
+              dBtn.className = `mini-day-btn ${getDayColorClass(e)} ${k === todayKey ? 'today' : ''}`;
+              dBtn.textContent = d;
+              dBtn.addEventListener('click', () => {
+                haptic.impact('light');
+                openDaySheet(k);
+              });
+              grid.appendChild(dBtn);
+            }
+            card.appendChild(grid);
+            els.yearViewBox.appendChild(card);
+          }
+        }
+      }
+
+      // ==================== РЕДАКТИРОВАНИЕ ДНЯ ====================
+      function openDaySheet(k) {
+        activeDateKey = k;
+        const e = entries[k];
+        els.daySheetTitle.textContent = formatDateReadable(k);
+        els.dayCurrencySuffix.textContent = meta.currency;
+
+        if (e) {
+          modalStatus = e.status;
+          els.dayAmountInput.value = e.amount !== null ? Math.abs(e.amount) : '';
+          els.dayNoteInput.value = e.note || '';
+        } else {
+          modalStatus = null;
+          els.dayAmountInput.value = '';
+          els.dayNoteInput.value = '';
+        }
+        updateDayModalUI();
+        els.daySheet.classList.add('open');
+        syncBackButton();
+      }
+
+      function updateDayModalUI() {
+        els.stWinBtn.classList.toggle('active', modalStatus === 'win');
+        els.stLossBtn.classList.toggle('active', modalStatus === 'loss');
+        if (modalStatus === 'win') {
+          els.amountHint.textContent = 'Сохранится как прибыльный (+)';
+          els.amountHint.className = 'kpi-sub win-text';
+        } else if (modalStatus === 'loss') {
+          els.amountHint.textContent = 'Сохранится как убыточный (−)';
+          els.amountHint.className = 'kpi-sub loss-text';
+        } else {
+          els.amountHint.textContent = 'Можно отметить цветом без суммы';
+          els.amountHint.className = 'kpi-sub';
+        }
+      }
+
+      function saveDayEntry() {
+        if (!activeDateKey) return;
+        const [y, m] = activeDateKey.split('-').map(Number);
+        const raw = els.dayAmountInput.value.trim().replace(',', '.').replace(/\s+/g, '');
+        const note = els.dayNoteInput.value.trim();
+
+        let amt = null;
+        if (raw !== '') {
+          const num = parseFloat(raw);
+          if (isNaN(num)) {
+            haptic.notify('error');
+            showToast('Введите корректное число');
+            return;
+          }
+          amt = num;
+        }
+
+        let st = modalStatus;
+        if (amt === 0) {
+          st = 'even';
+        } else if (!st && amt !== null) {
+          st = amt < 0 ? 'loss' : 'win';
+        }
+
+        if (!st && amt === null) {
+          delete entries[activeDateKey];
+          saveMonthShard(y, m - 1);
+          haptic.impact('medium');
+          closeAllSheets();
+          renderAll();
+          showToast('День очищен');
+          return;
+        }
+
+        if (amt !== null && amt !== 0) {
+          amt = st === 'loss' ? -Math.abs(amt) : Math.abs(amt);
+        }
+
+        entries[activeDateKey] = { status: st, amount: amt, note };
+        saveMonthShard(y, m - 1);
+        haptic.notify('success');
+        closeAllSheets();
+        renderAll();
+        showToast('Сохранено');
+      }
+
+      function deleteDayEntry() {
+        if (!activeDateKey) return;
+        const [y, m] = activeDateKey.split('-').map(Number);
+        delete entries[activeDateKey];
+        saveMonthShard(y, m - 1);
+        haptic.impact('medium');
+        closeAllSheets();
+        renderAll();
+        showToast('День очищен');
+      }
+
+      // ==================== ГЕНЕРАТОР КАРТОЧКИ "ПОДЕЛИТЬСЯ" (PNG) ====================
+      function renderShareCard() {
+        const canvas = els.shareCanvas;
+        const ctx = canvas.getContext('2d');
+        const W = 1080, H = 1350;
+
+        const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+        bgGrad.addColorStop(0, '#0b101b');
+        bgGrad.addColorStop(0.5, '#111827');
+        bgGrad.addColorStop(1, '#090d16');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        const s = computeAllStats();
+        const chartData = buildCalendarChartData();
+        const dep = Number(meta.initialDeposit) || 0;
+        const isPos = chartData.periodPnl >= 0;
+
+        const glow = ctx.createRadialGradient(W / 2, 160, 20, W / 2, 160, 560);
+        glow.addColorStop(0, isPos ? 'rgba(34, 197, 94, 0.24)' : 'rgba(239, 68, 68, 0.24)');
+        glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, W, 680);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 32px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('PNL ОТЧЁТ ТРЕЙДЕРА', 72, 108);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '800 56px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(chartData.periodLabel, 72, 178);
+
+        let heroText = '0';
+        let heroSub = `Торговых дней: ${chartData.tradingDays}`;
+        if (ui.hideAmounts) {
+          if (dep > 0) {
+            const roi = (chartData.periodPnl / dep) * 100;
+            heroText = `${roi > 0 ? '+' : ''}${roi.toFixed(1)}%`;
+            heroSub = 'Доходность к депозиту (суммы скрыты)';
+          } else {
+            heroText = s.winrate !== null ? `${s.winrate.toFixed(1).replace(/\.0$/, '')}% WR` : '—';
+            heroSub = `Плюсовых дней: ${s.wins} из ${s.marked} (суммы скрыты)`;
+          }
+        } else {
+          heroText = formatMoney(chartData.periodPnl);
+          if (dep > 0) {
+            const roi = (chartData.periodPnl / dep) * 100;
+            heroSub = `ROI: ${roi > 0 ? '+' : ''}${roi.toFixed(1)}% · Торговых дней: ${chartData.tradingDays}`;
+          }
+        }
+
+        ctx.fillStyle = isPos ? '#22c55e' : '#ef4444';
+        ctx.font = '800 94px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillText(heroText, 72, 315);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '500 30px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(heroSub, 72, 370);
+
+        const gx = 72, gy = 430, gw = W - 144, gh = 380;
+        roundRect(ctx, gx, gy, gw, gh, 28, '#131a28', '#243047');
+
+        const curveDays = chartData.days.filter((d) => d.inCurve);
+        if (curveDays.length > 1) {
+          const pad = 42;
+          const vals = [chartData.startBalance, ...curveDays.map((d) => d.balance)];
+          let minV = Math.min(...vals), maxV = Math.max(...vals);
+          if (minV === maxV) { minV -= 10; maxV += 10; }
+          const yFor = (v) => gy + pad + ((maxV - v) / (maxV - minV)) * (gh - pad * 2);
+          const baseY = yFor(chartData.startBalance);
+
+          ctx.save();
+          ctx.strokeStyle = 'rgba(148,163,184,0.35)';
+          ctx.setLineDash([8, 8]);
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(gx + pad, baseY);
+          ctx.lineTo(gx + gw - pad, baseY);
+          ctx.stroke();
+          ctx.restore();
+
+          const pts = curveDays.map((d, i) => ({
+            x: gx + pad + (i / (curveDays.length - 1)) * (gw - pad * 2),
+            y: yFor(d.balance),
+            hasTrade: d.hasTrade,
+            status: d.status
+          }));
+
+          ctx.strokeStyle = isPos ? '#22c55e' : '#ef4444';
+          ctx.lineWidth = 6;
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+          ctx.stroke();
+
+          pts.forEach((p) => {
+            if (!p.hasTrade) return;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 9, 0, Math.PI * 2);
+            ctx.fillStyle = p.status === 'win' ? '#22c55e' : p.status === 'loss' ? '#ef4444' : '#94a3b8';
+            ctx.fill();
+            ctx.strokeStyle = '#131a28';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          });
+        }
+
+        const cards = [
+          { label: 'ВИНРЕЙТ', val: s.winrate !== null ? `${s.winrate.toFixed(1).replace(/\.0$/, '')}%` : '—', color: '#f8fafc' },
+          { label: 'ПЛЮС / МИНУС', val: `${s.wins}+  /  ${s.losses}−`, color: '#22c55e' },
+          { label: 'ЛУЧШАЯ СЕРИЯ', val: s.bestWinStreak > 0 ? `${s.bestWinStreak} дн. в +` : '—', color: '#38bdf8' },
+          {
+            label: ui.hideAmounts ? 'МАКС. ПРОСАДКА' : 'ЛУЧШИЙ ДЕНЬ',
+            val: ui.hideAmounts
+              ? (s.maxDDPct > 0 ? `−${s.maxDDPct.toFixed(1)}%` : '0%')
+              : (s.best ? formatMoney(s.best.amount) : '—'),
+            color: ui.hideAmounts ? '#ef4444' : '#22c55e'
+          }
+        ];
+
+        const cw = (W - 144 - 28) / 2;
+        const ch = 152;
+        cards.forEach((c, idx) => {
+          const col = idx % 2;
+          const row = Math.floor(idx / 2);
+          const x = 72 + col * (cw + 28);
+          const y = 850 + row * (ch + 24);
+          roundRect(ctx, x, y, cw, ch, 24, '#131a28', '#243047');
+
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '700 24px -apple-system, sans-serif';
+          ctx.fillText(c.label, x + 32, y + 54);
+
+          ctx.fillStyle = c.color;
+          ctx.font = '800 44px ui-monospace, SFMono-Regular, monospace';
+          ctx.fillText(c.val, x + 32, y + 114);
+        });
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 28px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`Telegram: ${meta.botHandle || DEFAULT_BOT_HANDLE}`, W / 2, H - 58);
+        ctx.textAlign = 'left';
+      }
+
+      function roundRect(ctx, x, y, w, h, r, fill, stroke) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+        if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+      }
+
+      function downloadSharePng() {
+        const link = document.createElement('a');
+        link.download = `pnl_report_${ui.year}_${pad2(ui.month + 1)}.png`;
+        link.href = els.shareCanvas.toDataURL('image/png');
+        link.click();
+        haptic.notify('success');
+        showToast('Карточка сохранена');
+      }
+
+      async function nativeSharePng() {
+        try {
+          const blob = await new Promise((res) => els.shareCanvas.toBlob(res, 'image/png'));
+          const file = new File([blob], `pnl_${ui.year}.png`, { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              files: [file],
+              title: 'Мой PnL отчёт',
+              text: `Мой торговый отчёт (${meta.botHandle || DEFAULT_BOT_HANDLE})`
+            });
+            haptic.notify('success');
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+        downloadSharePng();
+      }
+
+      // ==================== ЭКСПОРТ / ИМПОРТ ====================
+      function downloadText(content, filename, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      function exportJSON() {
+        const payload = { version: 6, exportedAt: new Date().toISOString(), meta, entries };
+        downloadText(JSON.stringify(payload, null, 2), `pnl_backup_${ui.year}.json`, 'application/json');
+        haptic.notify('success');
+        showToast('JSON экспортирован');
+      }
+
+      function importJSON(file) {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            const rawEntries = parsed.entries || parsed.days || parsed;
+            if (!rawEntries || typeof rawEntries !== 'object') throw new Error('Bad JSON');
+            for (const k of Object.keys(rawEntries)) {
+              const norm = normalizeEntry(rawEntries[k]);
+              if (norm) entries[k] = norm;
+            }
+            const sc = parsed.meta || parsed.cfg || parsed.settings || parsed;
+            if (sc.currency) meta.currency = sc.currency;
+            const dep = sc.initialDeposit !== undefined ? sc.initialDeposit : (sc.initial_deposit !== undefined ? sc.initial_deposit : sc.deposit);
+            if (dep !== undefined && !isNaN(Number(dep))) meta.initialDeposit = Math.max(0, Number(dep));
+            saveMeta();
+            saveAllShards();
+            applyTheme();
+            syncTopInputs();
+            renderAll();
+            haptic.notify('success');
+            showToast('Данные импортированы');
+          } catch (_) {
+            haptic.notify('error');
+            showToast('Ошибка: некорректный JSON');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function exportCSV() {
+        const keys = Object.keys(entries).sort();
+        if (!keys.length) return showToast('Нет записей для экспорта');
+        const rows = [['Дата', 'Статус', 'Сумма', 'Валюта', 'Заметка']];
+        keys.forEach((k) => {
+          const e = entries[k];
+          rows.push([
+            k,
+            e.status === 'win' ? 'Прибыльный' : e.status === 'loss' ? 'Убыточный' : 'Безубыток',
+            e.amount !== null ? e.amount : '',
+            meta.currency,
+            `"${(e.note || '').replace(/"/g, '""')}"`
+          ]);
+        });
+        downloadText('\uFEFF' + rows.map((r) => r.join(';')).join('\n'), `pnl_${ui.year}.csv`, 'text/csv;charset=utf-8;');
+        haptic.notify('success');
+        showToast('CSV экспортирован');
+      }
+
+      // ==================== СИНХРОНИЗАЦИЯ UI ====================
+      function syncPillsUI() {
+        els.chartTypeGroup.querySelectorAll('.pill').forEach((b) => {
+          b.classList.toggle('active', b.dataset.type === ui.chartType);
+        });
+        els.chartPeriodGroup.querySelectorAll('.pill').forEach((b) => {
+          b.classList.toggle('active', b.dataset.period === ui.chartPeriod);
+        });
+        els.calViewGroup.querySelectorAll('.pill').forEach((b) => {
+          b.classList.toggle('active', b.dataset.view === ui.calView);
+        });
+      }
+
+      function syncTopInputs() {
+        els.mainDepositInput.value = meta.initialDeposit > 0 ? meta.initialDeposit : '';
+        els.mainCurrencySelect.value = meta.currency;
+      }
+
+      function renderAll() {
+        renderDashboard();
+        drawEquityChart();
+        renderCalendar();
+      }
+
+      // ==================== СОБЫТИЯ ====================
+      function bindEvents() {
+        if (tg && tg.BackButton) {
+          tg.BackButton.onClick(() => {
+            haptic.impact('light');
+            if (isAnySheetOpen()) closeAllSheets();
+          });
+        }
+
+        // Переключатель темы
+        els.headerThemeBtn.addEventListener('click', () => {
+          haptic.select();
+          meta.theme = meta.theme === 'dark' ? 'light' : 'dark';
+          saveMeta();
+          applyTheme();
+          drawEquityChart();
+        });
+
+        // Начальный депозит и валюта
+        els.mainDepositInput.addEventListener('input', (e) => {
+          const v = parseFloat(e.target.value.trim().replace(',', '.').replace(/\s+/g, ''));
+          meta.initialDeposit = (!isNaN(v) && v > 0) ? v : 0;
+          saveMeta();
+          flashDepositSaved();
+          renderDashboard();
+          drawEquityChart();
+        });
+
+        els.mainCurrencySelect.addEventListener('change', (e) => {
+          haptic.select();
+          meta.currency = e.target.value;
+          saveMeta();
+          flashDepositSaved();
+          renderAll();
+        });
+
+        // Надёжные клики по фильтрам графика через e.target.closest('.pill')
+        els.chartTypeGroup.addEventListener('click', (e) => {
+          const btn = e.target.closest('.pill');
+          if (!btn || !btn.dataset.type) return;
+          haptic.select();
+          ui.chartType = btn.dataset.type;
+          hoveredIdx = -1;
+          els.chartTooltip.style.display = 'none';
+          syncPillsUI();
+          drawEquityChart();
+        });
+
+        els.chartPeriodGroup.addEventListener('click', (e) => {
+          const btn = e.target.closest('.pill');
+          if (!btn || !btn.dataset.period) return;
+          haptic.select();
+          ui.chartPeriod = btn.dataset.period;
+          hoveredIdx = -1;
+          els.chartTooltip.style.display = 'none';
+          syncPillsUI();
+          drawEquityChart();
+        });
+
+        // Интерактивность графика (passive, без preventDefault)
+        els.equityCanvas.addEventListener('mousemove', (e) => showChartTooltipAt(e.clientX, false), { passive: true });
+        els.equityCanvas.addEventListener('mouseleave', clearChartHover);
+        els.equityCanvas.addEventListener('touchstart', (e) => {
+          if (e.touches && e.touches[0]) showChartTooltipAt(e.touches[0].clientX, true);
+        }, { passive: true });
+        els.equityCanvas.addEventListener('touchmove', (e) => {
+          if (e.touches && e.touches[0]) showChartTooltipAt(e.touches[0].clientX, true);
+        }, { passive: true });
+        window.addEventListener('resize', drawEquityChart);
+
+        // Навигация календаря (также обновляет график при смене месяца/года)
+        els.calPrevBtn.addEventListener('click', () => {
+          haptic.select();
+          if (ui.calView === 'year') {
+            ui.year--;
+          } else {
+            if (ui.month === 0) { ui.month = 11; ui.year--; }
+            else ui.month--;
+          }
+          renderAll();
+        });
+
+        els.calNextBtn.addEventListener('click', () => {
+          haptic.select();
+          if (ui.calView === 'year') {
+            ui.year++;
+          } else {
+            if (ui.month === 11) { ui.month = 0; ui.year++; }
+            else ui.month++;
+          }
+          renderAll();
+        });
+
+        els.calViewGroup.addEventListener('click', (e) => {
+          const btn = e.target.closest('.pill');
+          if (!btn || !btn.dataset.view) return;
+          haptic.select();
+          ui.calView = btn.dataset.view;
+          syncPillsUI();
+          renderCalendar();
+        });
+
+        // Шторка редактирования дня
+        els.closeDaySheetBtn.addEventListener('click', closeAllSheets);
+        els.daySheet.addEventListener('click', (e) => { if (e.target === els.daySheet) closeAllSheets(); });
+        els.stWinBtn.addEventListener('click', () => { haptic.select(); modalStatus = 'win'; updateDayModalUI(); });
+        els.stLossBtn.addEventListener('click', () => { haptic.select(); modalStatus = 'loss'; updateDayModalUI(); });
+        els.dayAmountInput.addEventListener('input', (e) => {
+          const v = e.target.value.trim();
+          if (v.startsWith('-')) {
+            modalStatus = 'loss';
+            e.target.value = v.slice(1);
+            updateDayModalUI();
+          } else if (v.startsWith('+')) {
+            modalStatus = 'win';
+            e.target.value = v.slice(1);
+            updateDayModalUI();
+          }
+        });
+        els.saveDayBtn.addEventListener('click', saveDayEntry);
+        els.deleteDayBtn.addEventListener('click', deleteDayEntry);
+
+        // Шторка «Поделиться»
+        els.openShareBtn.addEventListener('click', () => {
+          haptic.impact('light');
+          els.shareSheet.classList.add('open');
+          renderShareCard();
+          syncBackButton();
+        });
+        els.closeShareSheetBtn.addEventListener('click', closeAllSheets);
+        els.shareSheet.addEventListener('click', (e) => { if (e.target === els.shareSheet) closeAllSheets(); });
+        els.hideAmountsToggle.addEventListener('change', (e) => {
+          haptic.select();
+          ui.hideAmounts = e.target.checked;
+          renderShareCard();
+        });
+        els.downloadPngBtn.addEventListener('click', downloadSharePng);
+        els.nativeShareBtn.addEventListener('click', nativeSharePng);
+
+        // Экспорт / Импорт
+        els.exportJsonBtn.addEventListener('click', exportJSON);
+        els.importJsonInput.addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) {
+            importJSON(e.target.files[0]);
+            e.target.value = '';
+          }
+        });
+        els.exportCsvBtn.addEventListener('click', exportCSV);
+      }
+
+      // ==================== ЗАПУСК ====================
+      window.onload = async function () {
+        if (tg) {
+          try {
+            tg.ready();
+            tg.expand();
+            if (typeof tg.disableVerticalSwipes === 'function') {
+              tg.disableVerticalSwipes();
+            }
+            const firstName = tg.initDataUnsafe?.user?.first_name;
+            if (firstName) {
+              els.userGreet.textContent = `· ${firstName}`;
+              els.userGreet.classList.remove('hidden');
+            }
+          } catch (_) {}
+        }
+
+        await loadAllData();
+        applyTheme();
+        syncPillsUI();
+        syncTopInputs();
+        bindEvents();
+        renderAll();
+      };
+    })();
+  </script>
+</body>
+</html>
